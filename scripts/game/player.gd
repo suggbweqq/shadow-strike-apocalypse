@@ -145,6 +145,10 @@ func reset_input_state() -> void:
 func get_active_height() -> float:
 	return CROUCH_H if is_crouching else STAND_H
 
+func get_hurtbox_rect() -> Rect2:
+	var h := get_active_height()
+	return Rect2(global_position.x - 18.0, global_position.y - h, 36.0, h)
+
 func get_debug_info() -> Dictionary:
 	return {
 		"pos": global_position,
@@ -428,6 +432,7 @@ func _fire_weapon() -> void:
 				offset_deg = randf_range(-spread * 0.5, spread * 0.5)
 			var ang := base_ang + deg_to_rad(offset_deg)
 			world.spawn_projectile({
+				"origin": muzzle_origin,
 				"pos": spawn_pos,
 				"vel": Vector2(cos(ang), sin(ang)) * spd,
 				"damage": dmg, "friendly": true, "kind": wid, "color": col,
@@ -487,7 +492,7 @@ func trigger_special() -> void:
 func take_damage(amount: float, knock: Vector2 = Vector2(-160, -160)) -> void:
 	if is_dead or _invuln > 0.0:
 		return
-	_invuln = 0.95
+	_invuln = 0.45 if GameState.get_difficulty() == 2 else 0.62
 	_flash_timer = 0.16
 	var rem := amount
 	if GameState.shield > 0.0:

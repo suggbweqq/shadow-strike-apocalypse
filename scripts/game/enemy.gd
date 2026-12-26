@@ -111,6 +111,14 @@ func _ready() -> void:
 	_state_lbl.visible = false
 	add_child(_state_lbl)
 
+func get_hurtbox_rect() -> Rect2:
+	var sc := 1.34 if is_miniboss else 0.96
+	if kind == "tactical":
+		return Rect2(global_position - Vector2(30 * sc, 24 * sc), Vector2(60 * sc, 48 * sc))
+	var w := 42.0 * sc
+	var h := 82.0 * sc
+	return Rect2(global_position.x - w * 0.5, global_position.y - h, w, h)
+
 func apply_emp_stun(duration: float) -> void:
 	_stun_t = maxf(_stun_t, duration)
 	_telegraph_t = 0.0
@@ -275,7 +283,8 @@ func _fire_projectile(target: Vector2) -> void:
 		var spread := lerpf(-0.22, 0.22, float(i) / maxf(1.0, float(count - 1))) if count > 1 else 0.0
 		var a := base_ang + spread
 		world.spawn_projectile({
-			"pos": origin + Vector2(cos(a), sin(a)) * 28.0,
+			"origin": origin,
+			"pos": origin + Vector2(cos(a), sin(a)) * 22.0,
 			"vel": Vector2(cos(a), sin(a)) * (spd * spd_mult),
 			"damage": dmg, "friendly": false, "kind": "enemy", "color": col,
 			"radius": 10.0 if (is_miniboss or kind == "rocket") else 8.0,

@@ -49,6 +49,13 @@ func _ready() -> void:
 	add_child(_sprite)
 	add_child(col)
 
+func get_hurtbox_rect() -> Rect2:
+	if kind == "barrel":
+		return Rect2(global_position.x - 22.0, global_position.y - 62.0, 44.0, 62.0)
+	if kind == "secret_wall":
+		return Rect2(global_position.x - 44.0, global_position.y - 126.0, 88.0, 126.0)
+	return Rect2(global_position.x - 29.0, global_position.y - 58.0, 58.0, 58.0)
+
 func take_damage(amount: float) -> void:
 	if is_dead:
 		return

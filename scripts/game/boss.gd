@@ -54,6 +54,9 @@ func activate() -> void:
 	active = true
 	emit_signal("boss_hp_changed", hp, max_hp, phase)
 
+func get_hurtbox_rect() -> Rect2:
+	return Rect2(global_position - Vector2(96.0, 92.0), Vector2(192.0, 184.0))
+
 func apply_emp_stun(duration: float) -> void:
 	_stun_t = maxf(_stun_t, duration * 0.45) # Bosses resist part of EMP stun
 

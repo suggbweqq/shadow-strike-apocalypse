@@ -7,7 +7,7 @@ extends Node2D
 ## - 5 exclusive superpowers (incl. Medical Pulse, Phase Dash, Combat Drone, Iron Shield, Overdrive)
 
 const GROUND_Y := 600.0
-const PROJ_POOL_SIZE := 96
+const PROJ_POOL_SIZE := 160
 const EXP_POOL_SIZE := 20
 const SPARK_POOL_SIZE := 24
 
@@ -405,6 +405,14 @@ func _process(delta: float) -> void:
 		show_toast("BOSS: %s!" % str(stage_def["boss_name"]), 3.0)
 
 func spawn_projectile(cfg: Dictionary) -> void:
+	# Find the first INACTIVE slot so flying bullets are NEVER overwritten mid-air!
+	for step in PROJ_POOL_SIZE:
+		var idx := (_proj_idx + step) % PROJ_POOL_SIZE
+		if not _proj_pool[idx].active:
+			_proj_idx = (idx + 1) % PROJ_POOL_SIZE
+			_proj_pool[idx].setup(cfg, self)
+			return
+	# Fallback only if all 160 simultaneous bullets are active
 	var pr := _proj_pool[_proj_idx]
 	_proj_idx = (_proj_idx + 1) % PROJ_POOL_SIZE
 	pr.setup(cfg, self)

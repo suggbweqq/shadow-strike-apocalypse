@@ -161,9 +161,61 @@ func _physics_process(_delta: float) -> void:
 				player.phase_dash_timer = 0.24
 				_next()
 
-		7: # Verify Phase Dash respects solid wall
+		7: # Verify Phase Dash respects solid wall + run real bullet-physics suite (B1-B4)
 			if frame_in_step >= 25:
 				_check(player.global_position.x <= RIGHT_WALL_X - 10.0, "T9: Phase Dash blocked by solid right wall (x=%.1f <= %.1f)" % [player.global_position.x, RIGHT_WALL_X])
+				# B1: Swept segment-vs-AABB hits full player standing hurtbox (head AND boots)
+				player.is_crouching = false
+				player.global_position = Vector2(300.0, FLOOR_Y)
+				var stand_r := player.get_hurtbox_rect()
+				var hit_head := ProjectileNode._seg_rect_hit_t(Vector2(200, FLOOR_Y - 76), Vector2(400, FLOOR_Y - 76), stand_r, 4.0)
+				var hit_feet := ProjectileNode._seg_rect_hit_t(Vector2(200, FLOOR_Y - 6), Vector2(400, FLOOR_Y - 6), stand_r, 4.0)
+				_check(hit_head >= 0.0 and hit_feet >= 0.0, "B1: Bullet hits player HEAD (%.2f) and FEET (%.2f)" % [hit_head, hit_feet])
+
+				# B2: High bullet misses cleanly OVER crouched/sliding player head!
+				player.is_crouching = true
+				var crouch_r := player.get_hurtbox_rect()
+				var miss_over := ProjectileNode._seg_rect_hit_t(Vector2(200, FLOOR_Y - 68), Vector2(400, FLOOR_Y - 68), crouch_r, 4.0)
+				_check(miss_over < 0.0, "B2: High bullet sails OVER crouched/sliding player (t=%.2f)" % miss_over)
+				player.is_crouching = false
+
+				# B3: Real ProjectileNode fast laser (1750 px/s) hits enemy standing on floor
+				enemy.global_position = Vector2(520.0, FLOOR_Y)
+				var pre_hp := enemy.hp
+				var proj := ProjectileNode.new()
+				add_child(proj)
+				proj.setup({
+					"origin": Vector2(420.0, FLOOR_Y - 40.0),
+					"pos": Vector2(450.0, FLOOR_Y - 40.0),
+					"vel": Vector2(1750.0, 0.0),
+					"damage": 20.0, "friendly": true, "kind": "laser",
+					"radius": 10.0, "life": 1.0,
+				}, self)
+				proj.set_meta("pre_hp", pre_hp)
+				set_meta("test_proj", proj)
+				_next()
+
+		8: # Confirm fast laser actually damaged enemy & wall-blocked bullet does NOT damage target behind wall
+			if frame_in_step == 3:
+				var proj: ProjectileNode = get_meta("test_proj")
+				var pre_hp := float(proj.get_meta("pre_hp"))
+				_check(enemy.hp < pre_hp, "B3: Fast 1750px/s laser damaged enemy (%.1f -> %.1f)" % [pre_hp, enemy.hp])
+				# B4: Enemy placed BEHIND solid right wall (x=820) must NOT take damage from bullet at x=680
+				enemy.global_position = Vector2(RIGHT_WALL_X + 70.0, FLOOR_Y)
+				var hp_behind := enemy.hp
+				var p2 := ProjectileNode.new()
+				add_child(p2)
+				p2.setup({
+					"origin": Vector2(680.0, FLOOR_Y - 40.0),
+					"pos": Vector2(680.0, FLOOR_Y - 40.0),
+					"vel": Vector2(1600.0, 0.0),
+					"damage": 35.0, "friendly": true, "kind": "assault",
+					"radius": 8.0, "life": 1.0,
+				}, self)
+				set_meta("hp_behind", hp_behind)
+			if frame_in_step >= 12:
+				var hp_b := float(get_meta("hp_behind"))
+				_check(absf(enemy.hp - hp_b) < 0.01, "B4: Solid wall blocked bullet from damaging enemy behind wall (%.1f == %.1f)" % [enemy.hp, hp_b])
 				_finish()
 
 func _next() -> void:
