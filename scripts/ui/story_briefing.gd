@@ -25,7 +25,7 @@ func _ready() -> void:
 	add_child(box)
 
 	var tag := Label.new()
-	tag.text = "MISSION %d OF 10  •  %s" % [GameState.current_stage, str(st["env_label"])]
+	tag.text = "MISSION %d OF 20  •  %s  •  %s" % [GameState.current_stage, str(st["env_label"]), GameState.DIFFICULTY_NAMES[GameState.get_difficulty()]]
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_font_size_override("font_size", 18)
 	tag.add_theme_color_override("font_color", st["accent"])

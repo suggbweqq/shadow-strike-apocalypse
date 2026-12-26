@@ -1,183 +1,39 @@
 extends Node
-## Complete 10-stage campaign definitions with unique environments, stories,
-## weather, level geometry, secrets, checkpoints, enemy waves, mini-bosses & bosses.
+## 20 Complete Campaign Stages across 14 distinct HD themes, with 12 Villain Bosses,
+## unique platform layouts, military enemy formations, secrets & checkpoints.
 
 const STAGES: Array[Dictionary] = [
-	{
-		"num": 1, "theme": "jungle", "name": "EMERALD FANG",
-		"env_label": "TROPICAL MILITARY JUNGLE",
-		"music": "music_combat_1", "weather": "spores",
-		"length": 4400.0, "accent": Color(0.35, 1.0, 0.62),
-		"briefing": "2049. The Iron Dominion has seized the equatorial relay. Drop into the Emerald Fang jungle canopy, breach the outpost perimeter, and destroy the IRON HYDRA MK-I heavy tank.",
-		"boss_id": 0, "boss_name": "IRON HYDRA MK-I", "boss_hp": 720.0, "boss_pattern": "tank",
-		"boss_weapon_reward": "spread",
-		"enemies": ["soldier", "soldier", "turret", "flyer", "heavy"],
-		"miniboss_type": "heavy", "miniboss_x": 2350.0,
-		"platforms": [
-			[560, 445, 280], [980, 380, 260], [1480, 440, 240], [1860, 360, 300],
-			[2580, 430, 280], [3020, 365, 240], [3440, 440, 260], [3920, 405, 220]
-		],
-		"secret_x": 1620.0, "checkpoint_x": 2160.0,
-		"weapon_drops": [["spread", 720], ["hmg", 1980], ["flame", 3220]]
-	},
-	{
-		"num": 2, "theme": "base", "name": "BASTION ZERO",
-		"env_label": "ENEMY MILITARY BASE",
-		"music": "music_combat_1", "weather": "ash",
-		"length": 4600.0, "accent": Color(1.0, 0.45, 0.25),
-		"briefing": "Forward radar confirms armored reserves inside Bastion Zero. Fight through fortified bunkers, neutralize automated defense turrets, and dismantle the FORTRESS AEGIS gatehouse.",
-		"boss_id": 1, "boss_name": "FORTRESS AEGIS", "boss_hp": 900.0, "boss_pattern": "fortress",
-		"boss_weapon_reward": "rocket",
-		"enemies": ["soldier", "turret", "heavy", "turret", "mech"],
-		"miniboss_type": "mech", "miniboss_x": 2450.0,
-		"platforms": [
-			[480, 435, 260], [880, 360, 280], [1340, 445, 300], [1820, 350, 260],
-			[2680, 435, 260], [3120, 355, 300], [3580, 435, 240], [4080, 395, 220]
-		],
-		"secret_x": 2080.0, "checkpoint_x": 2280.0,
-		"weapon_drops": [["laser", 800], ["rocket", 2040], ["spread", 3420]]
-	},
-	{
-		"num": 3, "theme": "desert", "name": "RED DUNE",
-		"env_label": "DESERT BATTLEFIELD",
-		"music": "music_combat_1", "weather": "sand",
-		"length": 4800.0, "accent": Color(1.0, 0.72, 0.28),
-		"briefing": "Crossing the scorched Red Dune sector under sandstorm cover. Destroy Dominion supply lines and topple SCORPION DREAD, their experimental desert siege walker.",
-		"boss_id": 2, "boss_name": "SCORPION DREAD", "boss_hp": 1080.0, "boss_pattern": "walker",
-		"boss_weapon_reward": "laser",
-		"enemies": ["soldier", "flyer", "heavy", "mech", "turret"],
-		"miniboss_type": "mech", "miniboss_x": 2580.0,
-		"platforms": [
-			[520, 440, 240], [920, 370, 280], [1380, 430, 220], [1760, 345, 320],
-			[2740, 425, 280], [3220, 360, 260], [3680, 435, 280], [4280, 405, 240]
-		],
-		"secret_x": 1440.0, "checkpoint_x": 2400.0,
-		"weapon_drops": [["explosive", 860], ["rocket", 2200], ["plasma", 3580]]
-	},
-	{
-		"num": 4, "theme": "snow", "name": "CRYO SPEAR",
-		"env_label": "SNOW-COVERED FACILITY",
-		"music": "music_combat_2", "weather": "snow",
-		"length": 4800.0, "accent": Color(0.35, 0.92, 1.0),
-		"briefing": "Sub-zero blizzard sweeps the northern cryo silos. Infiltrate the ridge installation before the launch clock hits zero and shoot down the GLACIER VALKYRIE gunship.",
-		"boss_id": 3, "boss_name": "GLACIER VALKYRIE", "boss_hp": 1240.0, "boss_pattern": "gunship",
-		"boss_weapon_reward": "plasma",
-		"enemies": ["soldier", "flyer", "turret", "flyer", "heavy", "mech"],
-		"miniboss_type": "flyer", "miniboss_x": 2560.0,
-		"platforms": [
-			[500, 435, 240], [880, 355, 240], [1280, 290, 220], [1680, 385, 300],
-			[2760, 430, 280], [3200, 345, 280], [3660, 425, 260], [4220, 385, 240]
-		],
-		"secret_x": 2920.0, "checkpoint_x": 2380.0,
-		"weapon_drops": [["flame", 760], ["laser", 2060], ["hmg", 3460]]
-	},
-	{
-		"num": 5, "theme": "lab", "name": "BIO-VAULT 9",
-		"env_label": "UNDERGROUND LABORATORY",
-		"music": "music_combat_2", "weather": "spores",
-		"length": 5000.0, "accent": Color(0.30, 1.0, 0.58),
-		"briefing": "Containment failure inside Bio-Vault 9. Dominion scientists spliced off-world tissue with cybernetic armor. Purge the subterranean chambers and terminate SPECIMEN OMEGA.",
-		"boss_id": 4, "boss_name": "SPECIMEN OMEGA", "boss_hp": 1450.0, "boss_pattern": "mutant",
-		"boss_weapon_reward": "flame",
-		"enemies": ["alien", "alien", "turret", "soldier", "alien", "heavy"],
-		"miniboss_type": "alien", "miniboss_x": 2700.0,
-		"platforms": [
-			[540, 430, 260], [960, 360, 260], [1400, 440, 240], [1820, 350, 300],
-			[2860, 435, 280], [3340, 360, 280], [3820, 430, 260], [4420, 395, 240]
-		],
-		"secret_x": 1920.0, "checkpoint_x": 2500.0,
-		"weapon_drops": [["plasma", 880], ["flame", 2180], ["explosive", 3680]]
-	},
-	{
-		"num": 6, "theme": "factory", "name": "MOLTEN CORE",
-		"env_label": "INDUSTRIAL FACTORY",
-		"music": "music_combat_2", "weather": "embers",
-		"length": 5000.0, "accent": Color(1.0, 0.50, 0.14),
-		"briefing": "The Dominion war machine runs straight out of the Molten Core foundry. Fight across overhead iron gantries, shatter their munitions lines, and melt down the SMELTER TITAN.",
-		"boss_id": 5, "boss_name": "SMELTER TITAN", "boss_hp": 1680.0, "boss_pattern": "titan",
-		"boss_weapon_reward": "explosive",
-		"enemies": ["mech", "heavy", "turret", "flyer", "mech"],
-		"miniboss_type": "mech", "miniboss_x": 2720.0,
-		"platforms": [
-			[480, 440, 280], [920, 355, 260], [1340, 285, 260], [1780, 375, 280],
-			[2900, 430, 260], [3320, 345, 280], [3800, 425, 280], [4420, 390, 240]
-		],
-		"secret_x": 3440.0, "checkpoint_x": 2520.0,
-		"weapon_drops": [["rocket", 820], ["explosive", 2240], ["hmg", 3640]]
-	},
-	{
-		"num": 7, "theme": "alien", "name": "HIVE ECLIPSE",
-		"env_label": "ALIEN INVASION ZONE",
-		"music": "music_combat_3", "weather": "spores",
-		"length": 5200.0, "accent": Color(0.86, 0.35, 1.0),
-		"briefing": "An alien eclipse has cracked the sky wide open. Bio-drones are swarming the ruined suburbs. Cut straight into the hive heart and slay the XENO MATRIARCH before the brood spreads.",
-		"boss_id": 6, "boss_name": "XENO MATRIARCH", "boss_hp": 1900.0, "boss_pattern": "queen",
-		"boss_weapon_reward": "plasma",
-		"enemies": ["alien", "flyer", "alien", "mech", "alien", "turret"],
-		"miniboss_type": "alien", "miniboss_x": 2820.0,
-		"platforms": [
-			[560, 435, 240], [960, 360, 280], [1420, 440, 260], [1860, 345, 280],
-			[3000, 430, 280], [3460, 350, 280], [3940, 425, 260], [4620, 390, 260]
-		],
-		"secret_x": 1520.0, "checkpoint_x": 2600.0,
-		"weapon_drops": [["laser", 840], ["plasma", 2280], ["rocket", 3800]]
-	},
-	{
-		"num": 8, "theme": "city", "name": "NEON SPIRE",
-		"env_label": "FUTURISTIC CITY",
-		"music": "music_combat_3", "weather": "rain",
-		"length": 5200.0, "accent": Color(0.0, 0.94, 1.0),
-		"briefing": "Midnight rain hammers the megacity skyline. Dominion synths hold the mag-rail highway leading to the orbital elevator. Break through and dismantle the CYBER REAPER assassin.",
-		"boss_id": 7, "boss_name": "CYBER REAPER", "boss_hp": 2120.0, "boss_pattern": "reaper",
-		"boss_weapon_reward": "laser",
-		"enemies": ["flyer", "mech", "soldier", "turret", "flyer", "heavy"],
-		"miniboss_type": "flyer", "miniboss_x": 2840.0,
-		"platforms": [
-			[500, 430, 260], [940, 345, 260], [1380, 280, 260], [1840, 370, 280],
-			[3020, 425, 260], [3460, 340, 280], [3960, 420, 280], [4640, 385, 260]
-		],
-		"secret_x": 2320.0, "checkpoint_x": 2620.0,
-		"weapon_drops": [["hmg", 860], ["laser", 2300], ["plasma", 3840]]
-	},
-	{
-		"num": 9, "theme": "station", "name": "ORBITAL CROWN",
-		"env_label": "SPACE STATION",
-		"music": "music_combat_3", "weather": "stars",
-		"length": 5400.0, "accent": Color(0.45, 0.78, 1.0),
-		"briefing": "Aboard the Orbital Crown defense ring above Earth. Low-gravity thrusters engaged. Fight past the airlock corridors and disable the SOLAR SENTINEL beam satellite before it fires.",
-		"boss_id": 8, "boss_name": "SOLAR SENTINEL", "boss_hp": 2380.0, "boss_pattern": "satellite",
-		"boss_weapon_reward": "rocket",
-		"enemies": ["flyer", "turret", "mech", "heavy", "alien", "flyer"],
-		"miniboss_type": "mech", "miniboss_x": 2920.0,
-		"platforms": [
-			[520, 420, 280], [980, 335, 260], [1460, 415, 280], [1940, 325, 300],
-			[3120, 420, 280], [3600, 330, 300], [4120, 415, 260], [4820, 380, 280]
-		],
-		"secret_x": 3680.0, "checkpoint_x": 2720.0,
-		"weapon_drops": [["plasma", 920], ["rocket", 2420], ["explosive", 3980]]
-	},
-	{
-		"num": 10, "theme": "apocalypse", "name": "GROUND ZERO",
-		"env_label": "FINAL APOCALYPSE BATTLEFIELD",
-		"music": "music_combat_3", "weather": "embers",
-		"length": 5600.0, "accent": Color(1.0, 0.24, 0.18),
-		"briefing": "Final deployment. The sky burns crimson over the shattered citadel. Everything ends here, Specter. Push through the last elite legion and annihilate the APOCALYPSE OVERLORD.",
-		"boss_id": 9, "boss_name": "APOCALYPSE OVERLORD", "boss_hp": 2900.0, "boss_pattern": "overlord",
-		"boss_weapon_reward": "explosive",
-		"enemies": ["heavy", "mech", "alien", "flyer", "turret", "heavy"],
-		"miniboss_type": "mech", "miniboss_x": 3040.0,
-		"platforms": [
-			[520, 435, 260], [960, 355, 260], [1420, 425, 260], [1880, 335, 300],
-			[3240, 430, 280], [3720, 345, 280], [4220, 420, 280], [5000, 380, 300]
-		],
-		"secret_x": 2180.0, "checkpoint_x": 2840.0,
-		"weapon_drops": [["rocket", 880], ["plasma", 2480], ["laser", 4100]]
-	},
+	# ---- ACT I: FIRST STRIKE (Stages 1-5) ----
+	{"num":1,"theme":"jungle","name":"EMERALD FANG","env_label":"TROPICAL MILITARY JUNGLE","music":"music_combat_1","weather":"spores","length":4400.0,"accent":Color(0.35,1,0.62),"briefing":"2049. Iron Dominion forces occupy the equatorial relay. Breach Emerald Fang canopy and clear the outpost.","boss_id":0,"boss_name":"IRON HYDRA MK-I","boss_hp":720.0,"boss_pattern":"tank","boss_weapon_reward":"spread","enemies":["rifle","rifle","turret","tactical","gunner"],"miniboss_type":"gunner","miniboss_x":2320.0,"platforms":[[560,445,280],[980,380,260],[1480,440,240],[1860,360,300],[2580,430,280],[3020,365,240],[3440,440,260]],"secret_x":1620.0,"checkpoint_x":2160.0,"weapon_drops":[["spread",720],["hmg",1980],["flame",3180]]},
+	{"num":2,"theme":"base","name":"BASTION ZERO","env_label":"ENEMY MILITARY BASE","music":"music_combat_1","weather":"ash","length":4600.0,"accent":Color(1,0.45,0.25),"briefing":"Break through concrete bunkers inside Bastion Zero and dismantle the FORTRESS AEGIS gatehouse.","boss_id":1,"boss_name":"FORTRESS AEGIS","boss_hp":880.0,"boss_pattern":"fortress","boss_weapon_reward":"rocket","enemies":["rifle","turret","shield","gunner","sniper"],"miniboss_type":"shield","miniboss_x":2440.0,"platforms":[[480,435,260],[880,360,280],[1340,445,300],[1820,350,260],[2680,435,260],[3120,355,300],[3580,435,240]],"secret_x":2060.0,"checkpoint_x":2280.0,"weapon_drops":[["laser",800],["rocket",2040],["spread",3420]]},
+	{"num":3,"theme":"desert","name":"RED DUNE","env_label":"DESERT BATTLEFIELD","music":"music_combat_1","weather":"sand","length":4700.0,"accent":Color(1,0.72,0.28),"briefing":"Sandstorms sweep Red Dune. Eliminate Dominion sniper nests and shatter the armored convoy.","boss_id":2,"boss_name":"SCORPION DREAD","boss_hp":1020.0,"boss_pattern":"walker","boss_weapon_reward":"laser","enemies":["rifle","sniper","shield","rocket","tactical"],"miniboss_type":"rocket","miniboss_x":2520.0,"platforms":[[520,440,240],[920,370,280],[1380,430,220],[1760,345,320],[2740,425,280],[3220,360,260],[3680,435,280]],"secret_x":1440.0,"checkpoint_x":2360.0,"weapon_drops":[["explosive",860],["rocket",2200],["plasma",3540]]},
+	{"num":4,"theme":"snow","name":"CRYO SPEAR","env_label":"SNOW-COVERED FACILITY","music":"music_combat_2","weather":"snow","length":4800.0,"accent":Color(0.35,0.92,1),"briefing":"Sub-zero blizzard hits the cryo launch ridge. Shoot down the GLACIER VALKYRIE gunship.","boss_id":3,"boss_name":"GLACIER VALKYRIE","boss_hp":1180.0,"boss_pattern":"gunship","boss_weapon_reward":"plasma","enemies":["rifle","tactical","sniper","turret","gunner","shield"],"miniboss_type":"commander","miniboss_x":2560.0,"platforms":[[500,435,240],[880,355,240],[1280,290,220],[1680,385,300],[2760,430,280],[3200,345,280],[3660,425,260]],"secret_x":2920.0,"checkpoint_x":2380.0,"weapon_drops":[["flame",760],["laser",2060],["hmg",3460]]},
+	{"num":5,"theme":"lab","name":"BIO-VAULT 9","env_label":"UNDERGROUND LABORATORY","music":"music_combat_2","weather":"spores","length":4900.0,"accent":Color(0.30,1,0.58),"briefing":"Containment breach in Bio-Vault 9. Neutralize rogue experiments and purge SPECIMEN OMEGA.","boss_id":4,"boss_name":"SPECIMEN OMEGA","boss_hp":1340.0,"boss_pattern":"mutant","boss_weapon_reward":"flame","enemies":["tactical","shield","turret","rifle","rocket","commander"],"miniboss_type":"commander","miniboss_x":2640.0,"platforms":[[540,430,260],[960,360,260],[1400,440,240],[1820,350,300],[2860,435,280],[3340,360,280],[3820,430,260]],"secret_x":1920.0,"checkpoint_x":2460.0,"weapon_drops":[["plasma",880],["flame",2180],["explosive",3620]]},
+
+	# ---- ACT II: IRON STORM (Stages 6-10) ----
+	{"num":6,"theme":"factory","name":"MOLTEN CORE","env_label":"INDUSTRIAL FACTORY","music":"music_combat_2","weather":"embers","length":5000.0,"accent":Color(1,0.5,0.14),"briefing":"Fight across iron smelters powering the Dominion war machine and scrap the SMELTER TITAN.","boss_id":5,"boss_name":"SMELTER TITAN","boss_hp":1500.0,"boss_pattern":"titan","boss_weapon_reward":"explosive","enemies":["gunner","shield","rocket","turret","sniper"],"miniboss_type":"gunner","miniboss_x":2700.0,"platforms":[[480,440,280],[920,355,260],[1340,285,260],[1780,375,280],[2900,430,260],[3320,345,280],[3800,425,280]],"secret_x":3420.0,"checkpoint_x":2520.0,"weapon_drops":[["rocket",820],["explosive",2240],["hmg",3640]]},
+	{"num":7,"theme":"alien","name":"HIVE ECLIPSE","env_label":"ALIEN INVASION ZONE","music":"music_combat_3","weather":"spores","length":5100.0,"accent":Color(0.86,0.35,1),"briefing":"Alien drones swarm beneath an eclipsed sky. Push into the crater and defeat XENO MATRIARCH.","boss_id":6,"boss_name":"XENO MATRIARCH","boss_hp":1680.0,"boss_pattern":"queen","boss_weapon_reward":"plasma","enemies":["tactical","sniper","rocket","shield","commander","tactical"],"miniboss_type":"tactical","miniboss_x":2780.0,"platforms":[[560,435,240],[960,360,280],[1420,440,260],[1860,345,280],[3000,430,280],[3460,350,280],[3940,425,260]],"secret_x":1520.0,"checkpoint_x":2580.0,"weapon_drops":[["laser",840],["plasma",2280],["rocket",3760]]},
+	{"num":8,"theme":"city","name":"NEON SPIRE","env_label":"FUTURISTIC CITY","music":"music_combat_3","weather":"rain","length":5100.0,"accent":Color(0,0.94,1),"briefing":"Midnight rain batters the megacity highway. Intercept and destroy the CYBER REAPER.","boss_id":7,"boss_name":"CYBER REAPER","boss_hp":1840.0,"boss_pattern":"reaper","boss_weapon_reward":"laser","enemies":["sniper","tactical","shield","gunner","turret","commander"],"miniboss_type":"commander","miniboss_x":2820.0,"platforms":[[500,430,260],[940,345,260],[1380,280,260],[1840,370,280],[3020,425,260],[3460,340,280],[3960,420,280]],"secret_x":2320.0,"checkpoint_x":2620.0,"weapon_drops":[["hmg",860],["laser",2300],["plasma",3820]]},
+	{"num":9,"theme":"station","name":"ORBITAL CROWN","env_label":"SPACE STATION","music":"music_combat_3","weather":"stars","length":5200.0,"accent":Color(0.45,0.78,1),"briefing":"Low-gravity orbital defense ring. Disable the SOLAR SENTINEL satellite core before it fires.","boss_id":8,"boss_name":"SOLAR SENTINEL","boss_hp":2020.0,"boss_pattern":"satellite","boss_weapon_reward":"rocket","enemies":["tactical","turret","sniper","rocket","shield","commander"],"miniboss_type":"rocket","miniboss_x":2880.0,"platforms":[[520,420,280],[980,335,260],[1460,415,280],[1940,325,300],[3120,420,280],[3600,330,300],[4120,415,260]],"secret_x":3680.0,"checkpoint_x":2700.0,"weapon_drops":[["plasma",920],["rocket",2420],["explosive",3920]]},
+	{"num":10,"theme":"apocalypse","name":"GROUND ZERO","env_label":"APOCALYPSE BATTLEFIELD","music":"music_combat_3","weather":"embers","length":5300.0,"accent":Color(1,0.24,0.18),"briefing":"The crimson horizon burns. Confront the APOCALYPSE OVERLORD guarding the citadel breach.","boss_id":9,"boss_name":"APOCALYPSE OVERLORD","boss_hp":2280.0,"boss_pattern":"overlord","boss_weapon_reward":"explosive","enemies":["gunner","rocket","commander","shield","tactical","sniper"],"miniboss_type":"commander","miniboss_x":2980.0,"platforms":[[520,435,260],[960,355,260],[1420,425,260],[1880,335,300],[3240,430,280],[3720,345,280],[4220,420,280]],"secret_x":2180.0,"checkpoint_x":2800.0,"weapon_drops":[["rocket",880],["plasma",2480],["laser",4020]]},
+
+	# ---- ACT III: SHATTERED FRONT (Stages 11-15 — ALL NEW DESIGNS!) ----
+	{"num":11,"theme":"ruins","name":"ASHEN AVENUE","env_label":"RUINED CITY","music":"music_combat_2","weather":"ash","length":4900.0,"accent":Color(1,0.52,0.24),"briefing":"Act III begins. The Dominion retreated into bombed-out city sectors. Clear ambushes across Ashen Avenue.","boss_id":1,"boss_name":"BASTION WARDEN","boss_hp":2380.0,"boss_pattern":"fortress","boss_weapon_reward":"hmg","enemies":["sniper","shield","rifle","rocket","commander"],"miniboss_type":"shield","miniboss_x":2600.0,"platforms":[[460,440,220],[820,350,240],[1260,295,220],[1680,415,280],[2200,340,240],[2860,430,260],[3340,340,260],[3820,410,240]],"secret_x":1780.0,"checkpoint_x":2440.0,"weapon_drops":[["spread",780],["rocket",2120],["plasma",3500]]},
+	{"num":12,"theme":"canyon","name":"SCARLET GORGE","env_label":"RED ROCK CANYON","music":"music_combat_1","weather":"sand","length":5000.0,"accent":Color(1,0.68,0.28),"briefing":"Ambush canyon bridges under heavy rocket fire. Take high mesas to flank enemy sniper squads.","boss_id":2,"boss_name":"DUNE COLOSSUS","boss_hp":2480.0,"boss_pattern":"walker","boss_weapon_reward":"rocket","enemies":["rocket","sniper","tactical","gunner","shield"],"miniboss_type":"sniper","miniboss_x":2700.0,"platforms":[[520,420,240],[940,325,260],[1400,275,240],[1920,365,280],[2460,430,240],[3020,335,280],[3540,425,260]],"secret_x":1500.0,"checkpoint_x":2520.0,"weapon_drops":[["laser",820],["explosive",2200],["hmg",3620]]},
+	{"num":13,"theme":"harbor","name":"IRON DOCKYARD","env_label":"FLOODED MILITARY HARBOR","music":"music_combat_2","weather":"rain","length":5100.0,"accent":Color(0.2,0.92,1),"briefing":"Heavy storm over the Dominion naval dockyard. Sink the amphibious LEVIATHAN DREDGE tank.","boss_id":10,"boss_name":"LEVIATHAN DREDGE","boss_hp":2620.0,"boss_pattern":"tank","boss_weapon_reward":"plasma","enemies":["shield","gunner","tactical","turret","rocket","commander"],"miniboss_type":"gunner","miniboss_x":2760.0,"platforms":[[480,435,260],[900,360,240],[1360,420,260],[1820,325,280],[2380,410,240],[2960,340,280],[3520,425,280]],"secret_x":3100.0,"checkpoint_x":2580.0,"weapon_drops":[["flame",780],["plasma",2280],["rocket",3700]]},
+	{"num":14,"theme":"fortress","name":"OUTER RAMPART","env_label":"ENEMY FORTRESS","music":"music_combat_3","weather":"ash","length":5200.0,"accent":Color(1,0.28,0.26),"briefing":"Assault the towering outer ramparts of Citadel Omega. Coordinated elite squads hold every deck.","boss_id":5,"boss_name":"RAMPART CRUSHER","boss_hp":2740.0,"boss_pattern":"titan","boss_weapon_reward":"explosive","enemies":["commander","shield","sniper","turret","rocket","gunner"],"miniboss_type":"commander","miniboss_x":2820.0,"platforms":[[500,430,240],[900,340,240],[1340,270,260],[1800,360,260],[2320,430,240],[2960,345,280],[3540,420,280]],"secret_x":2020.0,"checkpoint_x":2640.0,"weapon_drops":[["rocket",860],["laser",2360],["explosive",3820]]},
+	{"num":15,"theme":"fortress","name":"IRON KEEP","env_label":"CITADEL INNER WALL","music":"music_combat_3","weather":"embers","length":5300.0,"accent":Color(1,0.38,0.2),"briefing":"Breach the inner foundry keep and silence the twin-core REAPER PRIME commander.","boss_id":7,"boss_name":"REAPER PRIME","boss_hp":2880.0,"boss_pattern":"reaper","boss_weapon_reward":"laser","enemies":["commander","tactical","rocket","shield","sniper","turret"],"miniboss_type":"shield","miniboss_x":2880.0,"platforms":[[520,420,240],[960,330,260],[1420,405,240],[1900,315,280],[2520,420,260],[3100,335,280],[3720,415,280]],"secret_x":3240.0,"checkpoint_x":2700.0,"weapon_drops":[["plasma",900],["hmg",2400],["rocket",3880]]},
+
+	# ---- ACT IV: FINAL APOCALYPSE (Stages 16-20 — PEAK CHALLENGE!) ----
+	{"num":16,"theme":"ruins","name":"SHATTERED CROWN","env_label":"BURNING RUINS","music":"music_combat_3","weather":"embers","length":5200.0,"accent":Color(1,0.44,0.18),"briefing":"Dominion command collapses into total war. Fight through burning ruins swarming with black-ops squads.","boss_id":3,"boss_name":"STORM VALKYRIE","boss_hp":3000.0,"boss_pattern":"gunship","boss_weapon_reward":"plasma","enemies":["tactical","sniper","commander","rocket","gunner","shield"],"miniboss_type":"tactical","miniboss_x":2840.0,"platforms":[[460,435,240],[880,350,240],[1320,280,260],[1780,370,260],[2340,430,260],[2980,340,260],[3560,420,280]],"secret_x":1460.0,"checkpoint_x":2680.0,"weapon_drops":[["spread",820],["plasma",2300],["explosive",3780]]},
+	{"num":17,"theme":"lab","name":"OMEGA CHAMBER","env_label":"DEEP BIO-LABORATORY","music":"music_combat_3","weather":"spores","length":5300.0,"accent":Color(0.35,1,0.6),"briefing":"Beneath the fortress lies the final clone reactor. Terminate the upgraded BIO-TYRANT.","boss_id":4,"boss_name":"BIO-TYRANT X","boss_hp":3150.0,"boss_pattern":"mutant","boss_weapon_reward":"flame","enemies":["tactical","commander","shield","turret","sniper","rocket"],"miniboss_type":"commander","miniboss_x":2900.0,"platforms":[[520,425,240],[940,340,260],[1400,285,240],[1880,365,280],[2460,430,260],[3080,335,280],[3680,415,280]],"secret_x":2600.0,"checkpoint_x":2740.0,"weapon_drops":[["flame",840],["laser",2360],["rocket",3840]]},
+	{"num":18,"theme":"harbor","name":"BLACK TIDE","env_label":"STORM FLEET BASE","music":"music_combat_3","weather":"rain","length":5400.0,"accent":Color(0,0.95,0.85),"briefing":"Dominion dreadnoughts launch through the hurricane. Destroy the armored sea-behemoth.","boss_id":10,"boss_name":"ABYSS LEVIATHAN","boss_hp":3320.0,"boss_pattern":"tank","boss_weapon_reward":"rocket","enemies":["rocket","gunner","shield","commander","sniper","tactical"],"miniboss_type":"rocket","miniboss_x":2960.0,"platforms":[[500,430,240],[920,345,260],[1380,420,240],[1860,320,280],[2480,425,260],[3100,335,280],[3720,415,280]],"secret_x":1980.0,"checkpoint_x":2800.0,"weapon_drops":[["rocket",880],["explosive",2440],["plasma",3920]]},
+	{"num":19,"theme":"station","name":"ECLIPSE CORE","env_label":"ORBITAL WEAPON ARRAY","music":"music_combat_3","weather":"stars","length":5400.0,"accent":Color(0.55,0.85,1),"briefing":"Final orbital strike platform charged to fire. Shut down the twin-beam ECLIPSE SENTINEL.","boss_id":8,"boss_name":"ECLIPSE SENTINEL","boss_hp":3500.0,"boss_pattern":"satellite","boss_weapon_reward":"laser","enemies":["tactical","turret","commander","sniper","rocket","shield"],"miniboss_type":"commander","miniboss_x":3000.0,"platforms":[[520,420,260],[980,325,260],[1460,410,260],[1960,315,280],[2560,415,260],[3180,325,280],[3800,410,280]],"secret_x":3340.0,"checkpoint_x":2860.0,"weapon_drops":[["laser",920],["plasma",2500],["hmg",4000]]},
+	{"num":20,"theme":"apocalypse","name":"CITADEL OMEGA","env_label":"FINAL BOSS SANCTUM","music":"music_combat_3","weather":"embers","length":5600.0,"accent":Color(1,0.82,0.18),"briefing":"THE FINAL STAND. Every ally watches the horizon. End the war by destroying APOCALYPSE OVERLORD MK-II.","boss_id":11,"boss_name":"OVERLORD MK-II","boss_hp":4200.0,"boss_pattern":"overlord","boss_weapon_reward":"explosive","enemies":["commander","rocket","gunner","shield","sniper","tactical"],"miniboss_type":"commander","miniboss_x":3080.0,"platforms":[[520,430,260],[960,345,260],[1420,420,260],[1900,325,280],[2520,425,260],[3180,335,280],[3840,415,280]],"secret_x":2160.0,"checkpoint_x":2920.0,"weapon_drops":[["rocket",880],["plasma",2480],["explosive",4060]]},
 ]
 
 func get_stage(num: int) -> Dictionary:
-	var idx := clampi(num - 1, 0, STAGES.size() - 1)
-	return STAGES[idx]
+	return STAGES[clampi(num - 1, 0, STAGES.size() - 1)]
 
 func get_stage_count() -> int:
 	return STAGES.size()

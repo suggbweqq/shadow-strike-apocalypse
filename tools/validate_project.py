@@ -26,7 +26,7 @@ def check_res_refs():
     return checked
 
 def check_dynamic_theme_assets():
-    themes = ["jungle","base","desert","snow","lab","factory","alien","city","station","apocalypse"]
+    themes = ["jungle","base","desert","snow","lab","factory","alien","city","station","apocalypse","ruins","fortress","canyon","harbor"]
     for th in themes:
         for layer in ["sky", "mid", "near"]:
             p = os.path.join(ROOT, f"assets/backgrounds/bg_{th}_{layer}.png")

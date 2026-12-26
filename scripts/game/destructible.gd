@@ -1,8 +1,9 @@
 class_name DestructibleProp
 extends StaticBody2D
 ## Destructible crate, chain-reacting explosive barrel, or cracked secret wall.
+## Fixed: clamped non-HDR hit tint eliminates Android GLES3 flash flicker.
 
-var kind: String = "crate" # "crate", "barrel", "secret_wall"
+var kind: String = "crate"
 var theme: String = "jungle"
 var hp: float = 35.0
 var is_dead: bool = false
@@ -29,26 +30,20 @@ func _ready() -> void:
 	var sh := RectangleShape2D.new()
 
 	if kind == "barrel":
-		hp = 26.0
-		hit_radius = 28.0
+		hp = 26.0; hit_radius = 28.0
 		_sprite.texture = load("res://assets/tiles/barrel_explosive.png")
 		_sprite.position = Vector2(0, -32)
-		sh.size = Vector2(44, 62)
-		col.position = Vector2(0, -31)
+		sh.size = Vector2(44, 62); col.position = Vector2(0, -31)
 	elif kind == "secret_wall":
-		hp = 85.0
-		hit_radius = 48.0
-		hit_offset = Vector2(0, -64)
+		hp = 85.0; hit_radius = 48.0; hit_offset = Vector2(0, -64)
 		_sprite.texture = load("res://assets/tiles/secret_wall.png")
 		_sprite.position = Vector2(0, -64)
-		sh.size = Vector2(88, 126)
-		col.position = Vector2(0, -63)
+		sh.size = Vector2(88, 126); col.position = Vector2(0, -63)
 	else:
 		hp = 32.0
 		_sprite.texture = load("res://assets/tiles/crate_%s.png" % theme)
 		_sprite.position = Vector2(0, -30)
-		sh.size = Vector2(58, 58)
-		col.position = Vector2(0, -29)
+		sh.size = Vector2(58, 58); col.position = Vector2(0, -29)
 
 	col.shape = sh
 	add_child(_sprite)
@@ -58,20 +53,20 @@ func take_damage(amount: float) -> void:
 	if is_dead:
 		return
 	hp -= amount
-	_sprite.modulate = Color(1.8, 1.4, 1.2)
+	_sprite.modulate = Color(1.0, 0.58, 0.42)
 	var tw := create_tween()
-	tw.tween_property(_sprite, "modulate", Color.WHITE, 0.1)
+	tw.tween_property(_sprite, "modulate", Color.WHITE, 0.09)
 	if hp <= 0.0:
 		_destroy()
 
 func _destroy() -> void:
 	is_dead = true
 	if kind == "barrel":
-		AudioManager.play_sfx("sfx_explosion_big", 0.06, 0.9)
+		AudioManager.play_sfx("sfx_explosion_big", 0.06, 0.85)
 		if world and world.has_method("spawn_explosion"):
 			world.spawn_explosion(position + Vector2(0, -34), 1.65)
 		if world and world.has_method("add_shake"):
-			world.add_shake(12.0)
+			world.add_shake(8.0)
 		for grp in ["enemies", "boss", "destructibles"]:
 			for e in get_tree().get_nodes_in_group(grp):
 				if e == self or not is_instance_valid(e) or e.get("is_dead") == true:

@@ -63,9 +63,10 @@ func _build_ui() -> void:
 
 	var unlocked := int(SaveSystem.data.get("unlocked_stage", 1))
 	var entries := [
-		["PLAY CAMPAIGN", Callable(self, "_on_play_campaign")],
-		["CONTINUE (STAGE %d)" % unlocked, Callable(self, "_on_continue")],
-		["LEVEL SELECT", Callable(self, "_on_level_select")],
+		["PLAY CAMPAIGN (20 STAGES)", Callable(self, "_on_play_campaign")],
+		["CONTINUE (STAGE %d/20)" % unlocked, Callable(self, "_on_continue")],
+		["SOLDIERS & POWERS (5)", Callable(self, "_on_char_select")],
+		["LEVEL SELECT (20)", Callable(self, "_on_level_select")],
 		["ACHIEVEMENTS", Callable(self, "_on_achievements")],
 		["SETTINGS & CONTROLS", Callable(self, "_on_settings")],
 	]
@@ -79,7 +80,7 @@ func _build_ui() -> void:
 		box.add_child(btn)
 
 	var foot := Label.new()
-	foot.text = "v1.0.0  •  100% OFFLINE  •  10 STAGES  •  8 WEAPONS  •  10 BOSSES"
+	foot.text = "v2.0  •  100% OFFLINE  •  20 STAGES  •  5 SOLDIERS  •  5 POWERS  •  12 BOSSES"
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	foot.offset_left = -340
@@ -95,13 +96,16 @@ func _on_menu_btn(cb: Callable) -> void:
 	cb.call()
 
 func _on_play_campaign() -> void:
-	GameState.start_new_campaign()
-	get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
+	GameState.current_stage = 1
+	get_tree().change_scene_to_file("res://scenes/main/character_select.tscn")
 
 func _on_continue() -> void:
 	var unlocked := int(SaveSystem.data.get("unlocked_stage", 1))
 	GameState.prepare_stage(unlocked)
-	get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
+	get_tree().change_scene_to_file("res://scenes/main/character_select.tscn")
+
+func _on_char_select() -> void:
+	get_tree().change_scene_to_file("res://scenes/main/character_select.tscn")
 
 func _on_level_select() -> void:
 	get_tree().change_scene_to_file("res://scenes/main/level_select.tscn")
