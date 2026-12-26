@@ -63,23 +63,11 @@ func _build_ui() -> void:
 
 	var unlocked := int(SaveSystem.data.get("unlocked_stage", 1))
 	var entries := [
-		["PLAY CAMPAIGN", func():
-			GameState.start_new_campaign()
-			get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
-		],
-		["CONTINUE (STAGE %d)" % unlocked, func():
-			GameState.prepare_stage(unlocked)
-			get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
-		],
-		["LEVEL SELECT", func():
-			get_tree().change_scene_to_file("res://scenes/main/level_select.tscn")
-		],
-		["ACHIEVEMENTS", func():
-			get_tree().change_scene_to_file("res://scenes/main/achievements_menu.tscn")
-		],
-		["SETTINGS & CONTROLS", func():
-			get_tree().change_scene_to_file("res://scenes/main/settings_menu.tscn")
-		],
+		["PLAY CAMPAIGN", Callable(self, "_on_play_campaign")],
+		["CONTINUE (STAGE %d)" % unlocked, Callable(self, "_on_continue")],
+		["LEVEL SELECT", Callable(self, "_on_level_select")],
+		["ACHIEVEMENTS", Callable(self, "_on_achievements")],
+		["SETTINGS & CONTROLS", Callable(self, "_on_settings")],
 	]
 	for item in entries:
 		var btn := Button.new()
@@ -87,10 +75,7 @@ func _build_ui() -> void:
 		btn.custom_minimum_size = Vector2(360, 52)
 		btn.add_theme_font_size_override("font_size", 20)
 		var cb: Callable = item[1]
-		btn.pressed.connect(func():
-			AudioManager.play_sfx("sfx_ui_click", 0.03)
-			cb.call()
-		)
+		btn.pressed.connect(_on_menu_btn.bind(cb))
 		box.add_child(btn)
 
 	var foot := Label.new()
@@ -104,6 +89,28 @@ func _build_ui() -> void:
 	foot.add_theme_font_size_override("font_size", 13)
 	foot.modulate = Color(0.8, 0.85, 0.95, 0.72)
 	add_child(foot)
+
+func _on_menu_btn(cb: Callable) -> void:
+	AudioManager.play_sfx("sfx_ui_click", 0.03)
+	cb.call()
+
+func _on_play_campaign() -> void:
+	GameState.start_new_campaign()
+	get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
+
+func _on_continue() -> void:
+	var unlocked := int(SaveSystem.data.get("unlocked_stage", 1))
+	GameState.prepare_stage(unlocked)
+	get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
+
+func _on_level_select() -> void:
+	get_tree().change_scene_to_file("res://scenes/main/level_select.tscn")
+
+func _on_achievements() -> void:
+	get_tree().change_scene_to_file("res://scenes/main/achievements_menu.tscn")
+
+func _on_settings() -> void:
+	get_tree().change_scene_to_file("res://scenes/main/settings_menu.tscn")
 
 func _process(delta: float) -> void:
 	_t += delta

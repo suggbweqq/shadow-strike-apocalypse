@@ -437,32 +437,17 @@ func _clear_overlay() -> void:
 func _show_pause_overlay() -> void:
 	_clear_overlay()
 	_overlay = _make_overlay("PAUSED", [
-		["RESUME", func(): toggle_pause()],
-		["RESTART STAGE", func():
-			get_tree().paused = false
-			GameState.prepare_stage(GameState.current_stage)
-			get_tree().reload_current_scene()
-		],
-		["MAIN MENU", func():
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://scenes/main/main_menu.tscn")
-		],
+		["RESUME", Callable(self, "toggle_pause")],
+		["RESTART STAGE", Callable(self, "_action_restart_stage")],
+		["MAIN MENU", Callable(self, "_action_main_menu")],
 	])
 
 func _show_gameover_overlay() -> void:
 	_clear_overlay()
 	_overlay = _make_overlay("MISSION FAILED — SCORE: %d" % GameState.score, [
-		["RETRY STAGE", func():
-			GameState.lives = 3
-			GameState.prepare_stage(GameState.current_stage)
-			get_tree().reload_current_scene()
-		],
-		["LEVEL SELECT", func():
-			get_tree().change_scene_to_file("res://scenes/main/level_select.tscn")
-		],
-		["MAIN MENU", func():
-			get_tree().change_scene_to_file("res://scenes/main/main_menu.tscn")
-		],
+		["RETRY STAGE", Callable(self, "_action_retry_stage")],
+		["LEVEL SELECT", Callable(self, "_action_level_select")],
+		["MAIN MENU", Callable(self, "_action_main_menu")],
 	])
 
 func _show_victory_overlay() -> void:
@@ -471,17 +456,32 @@ func _show_victory_overlay() -> void:
 	var title := "CAMPAIGN COMPLETE! SCORE: %d" % GameState.score if is_final else "STAGE %d CLEARED! SCORE: %d" % [GameState.current_stage, GameState.score]
 	var btns: Array = []
 	if not is_final:
-		btns.append(["NEXT STAGE", func():
-			GameState.prepare_stage(GameState.current_stage + 1)
-			get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
-		])
-	btns.append(["LEVEL SELECT", func():
-		get_tree().change_scene_to_file("res://scenes/main/level_select.tscn")
-	])
-	btns.append(["MAIN MENU", func():
-		get_tree().change_scene_to_file("res://scenes/main/main_menu.tscn")
-	])
+		btns.append(["NEXT STAGE", Callable(self, "_action_next_stage")])
+	btns.append(["LEVEL SELECT", Callable(self, "_action_level_select")])
+	btns.append(["MAIN MENU", Callable(self, "_action_main_menu")])
 	_overlay = _make_overlay(title, btns)
+
+func _action_restart_stage() -> void:
+	get_tree().paused = false
+	GameState.prepare_stage(GameState.current_stage)
+	get_tree().reload_current_scene()
+
+func _action_retry_stage() -> void:
+	GameState.lives = 3
+	GameState.prepare_stage(GameState.current_stage)
+	get_tree().reload_current_scene()
+
+func _action_next_stage() -> void:
+	GameState.prepare_stage(GameState.current_stage + 1)
+	get_tree().change_scene_to_file("res://scenes/main/story_briefing.tscn")
+
+func _action_level_select() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/main/level_select.tscn")
+
+func _action_main_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/main/main_menu.tscn")
 
 func _make_overlay(title: String, buttons: Array) -> CanvasLayer:
 	var cl := CanvasLayer.new()
