@@ -21,7 +21,8 @@ func _ready() -> void:
 	print("=== PHYSICS TEST SUITE START ===")
 	_build_arena()
 	player = PlayerController.new()
-	player.position = Vector2(360, FLOOR_Y - 120.0)
+	# Spawn left of LowerOneWay (x=240..560) so T1 tests pure open SolidFloor landing!
+	player.position = Vector2(150.0, FLOOR_Y - 120.0)
 	add_child(player)
 
 	enemy = EnemyUnit.new()
@@ -153,6 +154,16 @@ func _physics_process(_delta: float) -> void:
 				var q := PhysicsRayQueryParameters2D.create(Vector2(620, 520), Vector2(900, 520), 1 | 128)
 				var hit := space.intersect_ray(q)
 				_check(not hit.is_empty() and float(hit["position"].x) <= RIGHT_WALL_X + 2.0, "T8: Bullet raycast blocked by solid right wall")
+				# Test Phase Dash into solid wall (must NEVER pass through!)
+				player.facing = 1
+				player.global_position = Vector2(RIGHT_WALL_X - 40.0, FLOOR_Y)
+				player.velocity = Vector2.ZERO
+				player.phase_dash_timer = 0.24
+				_next()
+
+		7: # Verify Phase Dash respects solid wall
+			if frame_in_step >= 25:
+				_check(player.global_position.x <= RIGHT_WALL_X - 10.0, "T9: Phase Dash blocked by solid right wall (x=%.1f <= %.1f)" % [player.global_position.x, RIGHT_WALL_X])
 				_finish()
 
 func _next() -> void:
