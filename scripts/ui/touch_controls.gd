@@ -14,6 +14,7 @@ var _btn_fire: TextureRect
 var _btn_jump: TextureRect
 var _btn_weapon: TextureRect
 var _btn_super: TextureRect
+var _btn_slide: TextureRect
 var _btn_pause: TextureRect
 var _super_lbl: Label
 var _cd_bg: ColorRect
@@ -37,11 +38,13 @@ func _build_ui() -> void:
 	_btn_fire = _make_icon("res://assets/ui/btn_fire.png", Vector2(138, 138))
 	_btn_jump = _make_icon("res://assets/ui/btn_jump.png", Vector2(118, 118))
 	_btn_super = _make_icon("res://assets/ui/btn_superpower.png", Vector2(116, 116))
+	_btn_slide = _make_icon("res://assets/ui/btn_crouch.png", Vector2(96, 96))
 	_btn_weapon = _make_icon("res://assets/ui/btn_weapon.png", Vector2(92, 92))
 	_btn_pause = _make_icon("res://assets/ui/btn_pause.png", Vector2(68, 68))
 
 	_add_tag(_btn_fire, "FIRE")
 	_add_tag(_btn_jump, "JUMP")
+	_add_tag(_btn_slide, "SLIDE")
 	_add_tag(_btn_weapon, "WPN")
 	_super_lbl = _add_tag(_btn_super, "SUPER")
 
@@ -85,7 +88,7 @@ func apply_layout() -> void:
 	var op := clampf(float(GameState.get_setting("control_opacity", 0.82)), 0.25, 1.0)
 	var ofs: Dictionary = GameState.get_setting("control_offsets", {})
 
-	for c in [_joy_base, _joy_knob, _btn_fire, _btn_jump, _btn_super, _btn_weapon, _btn_pause]:
+	for c in [_joy_base, _joy_knob, _btn_fire, _btn_jump, _btn_super, _btn_slide, _btn_weapon, _btn_pause]:
 		c.modulate = Color(1, 1, 1, op)
 		c.scale = Vector2(sc, sc)
 		c.pivot_offset = c.size * 0.5
@@ -94,7 +97,9 @@ func apply_layout() -> void:
 	_joy_center = _joy_base.position + _joy_base.size * 0.5
 	_joy_knob.position = _joy_center - _joy_knob.size * 0.5
 
-	# Right-side layout: FIRE (primary thumb), JUMP (upper right), SUPER POWER (replaces CROUCH!), WPN
+	# Left-below SLIDE / ROLL button right beside joystick for sliding underneath platforms & bullets!
+	_place(_btn_slide,  Vector2(262, vp.y - 134), ofs.get("crouch", [0, 0]), vp)
+	# Right-side layout: FIRE (primary thumb), JUMP (upper right), SUPER POWER, WPN
 	_place(_btn_fire,   Vector2(vp.x - 186, vp.y - 190), ofs.get("fire", [0, 0]), vp)
 	_place(_btn_jump,   Vector2(vp.x - 166, vp.y - 332), ofs.get("jump", [0, 0]), vp)
 	_place(_btn_super,  Vector2(vp.x - 324, vp.y - 168), ofs.get("special", [0, 0]), vp)
@@ -159,6 +164,8 @@ func _input(event: InputEvent) -> void:
 				player.touch_fire = true
 			elif _hit(_btn_jump, ev.position, 18):
 				player.touch_jump_pressed = true
+			elif _hit(_btn_slide, ev.position, 16):
+				player.touch_slide_pressed = true
 			elif _hit(_btn_super, ev.position, 16) and _super_finger == -1:
 				_super_finger = ev.index
 				if GameState.power_cooldown <= 0.0:

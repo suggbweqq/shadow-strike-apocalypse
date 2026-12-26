@@ -118,6 +118,7 @@ func _execute_attack(player: Node2D) -> void:
 		return
 	var dmg := 15.0 * GameState.get_enemy_dmg_mult() * (1.0 + (phase - 1) * 0.14)
 	var cd_mult := GameState.get_enemy_cd_mult()
+	var spd_mult := GameState.get_enemy_bullet_spd_mult()
 	var base_ang := ((player.global_position + Vector2(0, -38)) - global_position).angle()
 	var col := Color(1.0, 0.25, 0.2)
 	match boss_id:
@@ -129,22 +130,22 @@ func _execute_attack(player: Node2D) -> void:
 
 	_atk_index = (_atk_index + 1) % 3
 	if _atk_index == 0:
-		var count := 3 + phase * 2
+		var count := 3 + phase * 2 + (2 if GameState.get_difficulty() == 2 else 0)
 		for i in count:
-			var a := base_ang + lerpf(-0.52, 0.52, float(i) / maxf(1.0, float(count - 1)))
+			var a := base_ang + lerpf(-0.56, 0.56, float(i) / maxf(1.0, float(count - 1)))
 			world.spawn_projectile({
 				"pos": global_position + Vector2(-42, 0),
-				"vel": Vector2(cos(a), sin(a)) * (410.0 + phase * 40.0),
+				"vel": Vector2(cos(a), sin(a)) * ((410.0 + phase * 40.0) * spd_mult),
 				"damage": dmg, "friendly": false, "kind": "boss", "color": col,
 				"radius": 11.0, "life": 3.0,
 			})
 	elif _atk_index == 1:
-		var ring := 6 + phase * 3
+		var ring := 6 + phase * 3 + (4 if GameState.get_difficulty() == 2 else 0)
 		for i in ring:
 			var a := (TAU * i) / ring + _t * 0.7
 			world.spawn_projectile({
 				"pos": global_position,
-				"vel": Vector2(cos(a), sin(a)) * 310.0,
+				"vel": Vector2(cos(a), sin(a)) * (310.0 * spd_mult),
 				"damage": dmg * 0.9, "friendly": false, "kind": "boss_orb", "color": col,
 				"radius": 10.0, "life": 3.2,
 			})

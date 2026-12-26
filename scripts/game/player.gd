@@ -40,6 +40,8 @@ var regen_hps: float = 0.0
 var overdrive_timer: float = 0.0
 var shield_dome_timer: float = 0.0
 var phase_dash_timer: float = 0.0
+var roll_timer: float = 0.0
+var roll_cooldown: float = 0.0
 var med_pulse_vfx_t: float = 0.0
 
 # Specific one-way platform drop-through exceptions (never disables solid floors/walls!)
@@ -63,6 +65,7 @@ var touch_move: Vector2 = Vector2.ZERO
 var touch_fire: bool = false
 var touch_jump_pressed: bool = false
 var touch_super_pressed: bool = false
+var touch_slide_pressed: bool = false
 
 var _sprite: Sprite2D
 var _muzzle: Sprite2D
@@ -136,6 +139,7 @@ func reset_input_state() -> void:
 	touch_fire = false
 	touch_jump_pressed = false
 	touch_super_pressed = false
+	touch_slide_pressed = false
 	_jump_buf = 0.0
 
 func get_active_height() -> float:
@@ -171,6 +175,8 @@ func _physics_process(delta: float) -> void:
 
 	if _drop_cooldown > 0.0:
 		_drop_cooldown = maxf(0.0, _drop_cooldown - delta)
+	if roll_cooldown > 0.0:
+		roll_cooldown = maxf(0.0, roll_cooldown - delta)
 	if overdrive_timer > 0.0:
 		overdrive_timer = maxf(0.0, overdrive_timer - delta)
 	if shield_dome_timer > 0.0:
@@ -220,6 +226,14 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("special") or touch_super_pressed:
 		touch_super_pressed = false
 		trigger_special()
+	if touch_slide_pressed:
+		touch_slide_pressed = false
+		if roll_cooldown <= 0.0 and phase_dash_timer <= 0.0:
+			roll_timer = 0.34
+			roll_cooldown = 0.65
+			is_crouching = true
+			_set_crouch_collision(true)
+			AudioManager.play_sfx("sfx_dash", 0.14, 0.48)
 
 	if is_on_floor():
 		_coyote = COYOTE_TIME
@@ -243,6 +257,14 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		is_crouching = false
 		_set_crouch_collision(false)
+	elif roll_timer > 0.0:
+		# Tactical SLIDE / ROLL under low platforms & incoming bullets (strict physics + crouch hitbox!)
+		roll_timer = maxf(0.0, roll_timer - delta)
+		velocity.x = facing * 540.0
+		is_crouching = true
+		_set_crouch_collision(true)
+		var g_roll := LOW_GRAVITY if low_gravity else GRAVITY
+		velocity.y = minf(velocity.y + g_roll * delta, 980.0)
 	else:
 		var cur_speed := base_speed * (1.25 if overdrive_timer > 0.0 else 1.0)
 		is_crouching = is_on_floor() and move_y > 0.48 and absf(move_x) < 0.50

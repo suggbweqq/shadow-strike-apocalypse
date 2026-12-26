@@ -142,7 +142,11 @@ func _build_ground_and_platforms() -> void:
 	gvisual.z_index = 2
 	add_child(gvisual)
 
-	# Elevated one-way platforms with explicit metadata & clear debug names for per-platform drop-through!
+	# Elevated one-way platforms: FIXED 128px TextureRect stretch bug!
+	# Uses AtlasTexture cropped to exact 256x32 top ledge matching the 32px collider.
+	var plat_tex := AtlasTexture.new()
+	plat_tex.atlas = gtex
+	plat_tex.region = Rect2(0, 0, 256, 32)
 	var plats: Array = stage_def["platforms"]
 	for i in plats.size():
 		var p: Array = plats[i]
@@ -166,8 +170,10 @@ func _build_ground_and_platforms() -> void:
 		add_child(pb)
 
 		var pt := TextureRect.new()
-		pt.texture = gtex
+		pt.texture = plat_tex
+		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_TILE
+		pt.clip_contents = true
 		pt.position = Vector2(px, py)
 		pt.size = Vector2(pw, 32.0)
 		pt.z_index = 1
@@ -292,18 +298,25 @@ func _populate_stage() -> void:
 			_spawn_destructible("barrel", Vector2(px, GROUND_Y), "")
 
 	var pool: Array = stage_def["enemies"]
-	var stage_scale := 1.0 + (GameState.current_stage - 1) * 0.09
+	var stage_scale := 1.0 + (GameState.current_stage - 1) * 0.11
+	var extra := GameState.get_extra_wave_enemies()
 	var x_cursor := 650.0
 	var idx := 0
 	while x_cursor < _boss_arena_left - 160.0:
 		var etype := str(pool[idx % pool.size()])
 		var ey := GROUND_Y - 220.0 if etype == "tactical" else GROUND_Y
 		spawn_enemy(etype, Vector2(x_cursor, ey), false, stage_scale)
-		if idx % 3 == 1 and x_cursor + 120.0 < _boss_arena_left - 160.0:
-			var e2 := str(pool[(idx + 1) % pool.size()])
-			var e2y := GROUND_Y - 250.0 if e2 == "tactical" else GROUND_Y
-			spawn_enemy(e2, Vector2(x_cursor + 120.0, e2y), false, stage_scale)
-		x_cursor += 295.0
+		# NORMAL adds +1 reinforcement, HARD adds +2 reinforcements per zone!
+		for ex in extra:
+			var ex_x := x_cursor + 95.0 * (ex + 1)
+			if ex_x < _boss_arena_left - 160.0:
+				var e2 := str(pool[(idx + ex + 1) % pool.size()])
+				var e2y := GROUND_Y - 245.0 if e2 == "tactical" else GROUND_Y
+				spawn_enemy(e2, Vector2(ex_x, e2y), false, stage_scale)
+		if idx % 3 == 1 and extra == 0 and x_cursor + 120.0 < _boss_arena_left - 160.0:
+			var e3 := str(pool[(idx + 1) % pool.size()])
+			spawn_enemy(e3, Vector2(x_cursor + 120.0, GROUND_Y - 250.0 if e3 == "tactical" else GROUND_Y), false, stage_scale)
+		x_cursor += (245.0 if extra >= 2 else (275.0 if extra == 1 else 305.0))
 		idx += 1
 
 	var mb_type := str(stage_def["miniboss_type"])
@@ -322,6 +335,7 @@ func _populate_stage() -> void:
 func _spawn_player() -> void:
 	_player = PlayerController.new()
 	_player.position = Vector2(180.0, GROUND_Y - 6.0)
+	_player.z_index = 5 # Always renders crisply ABOVE ground/platform trim!
 	_player.low_gravity = (theme == "station")
 	_player.world = self
 	_player.died.connect(_on_player_died)

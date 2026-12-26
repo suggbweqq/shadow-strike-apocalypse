@@ -71,6 +71,7 @@ func _ready() -> void:
 	collision_mask = (1 | 64 | 128) if kind != "tactical" else 1
 	safe_margin = 0.08
 	floor_snap_length = 6.0
+	z_index = 4 # Always renders crisply in front of platform ledges!
 	add_to_group("enemies")
 
 	var sc := 1.34 if is_miniboss else 0.96
@@ -269,12 +270,13 @@ func _fire_projectile(target: Vector2) -> void:
 		count = maxi(count, 3)
 
 	var base_ang := dir.angle()
+	var spd_mult := GameState.get_enemy_bullet_spd_mult()
 	for i in count:
 		var spread := lerpf(-0.22, 0.22, float(i) / maxf(1.0, float(count - 1))) if count > 1 else 0.0
 		var a := base_ang + spread
 		world.spawn_projectile({
 			"pos": origin + Vector2(cos(a), sin(a)) * 28.0,
-			"vel": Vector2(cos(a), sin(a)) * spd,
+			"vel": Vector2(cos(a), sin(a)) * (spd * spd_mult),
 			"damage": dmg, "friendly": false, "kind": "enemy", "color": col,
 			"radius": 10.0 if (is_miniboss or kind == "rocket") else 8.0,
 			"life": 2.4, "gravity": grav,
@@ -300,7 +302,8 @@ func _die() -> void:
 	if world and world.has_method("spawn_explosion"):
 		world.spawn_explosion(global_position + hit_offset, 1.5 if is_miniboss else 0.92)
 	if world and world.has_method("spawn_pickup"):
-		var drop_chance := 0.34 if GameState.get_difficulty() == 0 else 0.22
+		var diff := GameState.get_difficulty()
+		var drop_chance := 0.36 if diff == 0 else (0.16 if diff == 1 else 0.09)
 		if is_miniboss:
 			world.spawn_pickup("upgrade", global_position + Vector2(-24, -40))
 			world.spawn_pickup("medkit", global_position + Vector2(24, -40))

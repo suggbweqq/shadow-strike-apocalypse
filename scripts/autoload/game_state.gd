@@ -6,10 +6,12 @@ signal stats_changed
 signal achievement_unlocked(ach_id: String, title: String)
 
 const DIFFICULTY_NAMES: Array[String] = ["EASY", "NORMAL", "HARD"]
-const DIFFICULTY_ENEMY_HP: Array[float] = [0.68, 1.0, 1.48]
-const DIFFICULTY_ENEMY_DMG: Array[float] = [0.58, 1.0, 1.35]
-const DIFFICULTY_ENEMY_CD: Array[float] = [1.38, 1.0, 0.72] # higher = slower attacks
-const DIFFICULTY_LIVES: Array[int] = [4, 3, 3]
+const DIFFICULTY_ENEMY_HP: Array[float] = [0.68, 1.45, 2.25]
+const DIFFICULTY_ENEMY_DMG: Array[float] = [0.58, 1.45, 2.10]
+const DIFFICULTY_ENEMY_CD: Array[float] = [1.38, 0.68, 0.46] # lower = much faster attacks!
+const DIFFICULTY_BULLET_SPD: Array[float] = [0.85, 1.22, 1.48]
+const DIFFICULTY_EXTRA_ENEMIES: Array[int] = [0, 1, 2]
+const DIFFICULTY_LIVES: Array[int] = [4, 3, 2]
 
 const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "first_blood",   "title": "FIRST BLOOD",       "desc": "Eliminate your first enemy unit."},
@@ -104,6 +106,12 @@ func get_enemy_dmg_mult() -> float:
 
 func get_enemy_cd_mult() -> float:
 	return DIFFICULTY_ENEMY_CD[get_difficulty()]
+
+func get_enemy_bullet_spd_mult() -> float:
+	return DIFFICULTY_BULLET_SPD[get_difficulty()]
+
+func get_extra_wave_enemies() -> int:
+	return DIFFICULTY_EXTRA_ENEMIES[get_difficulty()]
 
 func get_setting(key: String, default_val: Variant = null) -> Variant:
 	var s: Dictionary = SaveSystem.data.get("settings", {})
