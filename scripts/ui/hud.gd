@@ -15,6 +15,7 @@ var _combo_lbl: Label
 var _stage_lbl: Label
 var _grenade_lbl: Label
 var _fps_lbl: Label
+var _debug_lbl: Label
 var _toast_lbl: Label
 var _toast_t: float = 0.0
 
@@ -108,6 +109,14 @@ func _build() -> void:
 	_fps_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_fps_lbl.offset_left = -190; _fps_lbl.offset_right = -100; _fps_lbl.offset_top = 20; _fps_lbl.offset_bottom = 42
 
+	# Live Physics Debug Telemetry Panel (position, vel, floor, layer/mask, drop-through, platform, ticks)
+	var dbg_bg := ColorRect.new()
+	dbg_bg.position = Vector2(16, 112)
+	dbg_bg.size = Vector2(360, 108)
+	dbg_bg.color = Color(0.02, 0.04, 0.08, 0.62)
+	add_child(dbg_bg)
+	_debug_lbl = _mk_lbl(dbg_bg, Vector2(8, 4), 11, Color(0.75, 1.0, 0.85))
+
 func _mk_lbl(parent: Node, pos: Vector2, sz: int, col: Color) -> Label:
 	var l := Label.new()
 	l.position = pos
@@ -172,3 +181,17 @@ func _process(delta: float) -> void:
 	_fps_lbl.visible = bool(GameState.get_setting("show_fps", false))
 	if _fps_lbl.visible:
 		_fps_lbl.text = "FPS: %d" % Engine.get_frames_per_second()
+
+	if _debug_lbl != null:
+		var p := get_tree().get_first_node_in_group("player")
+		if p != null and p.has_method("get_debug_info"):
+			var d: Dictionary = p.get_debug_info()
+			var pos: Vector2 = d["pos"]
+			var vel: Vector2 = d["vel"]
+			var joy: Vector2 = d["joy"]
+			_debug_lbl.text = "POS:(%.0f, %.0f) VEL:(%.0f, %.0f) JOY:(%.2f, %.2f)\nFLOOR:%s  LAYER:%d  MASK:%d\nDROP:%s (%d)  PLAT:%s\nPHYS_TICK:%d  PAUSED:%s" % [
+				pos.x, pos.y, vel.x, vel.y, joy.x, joy.y,
+				str(d["on_floor"]), int(d["layer"]), int(d["mask"]),
+				str(d["dropping"]), int(d["drop_count"]), str(d["platform"]),
+				int(d["ticks"]), str(get_tree().paused)
+			]

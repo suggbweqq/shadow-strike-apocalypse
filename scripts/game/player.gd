@@ -1,9 +1,11 @@
 class_name PlayerController
 extends CharacterBody2D
-## Strict Godot 4 Physics Player Controller:
-## - True per-platform one-way drop-through (add/remove_collision_exception_with)
-## - 5 playable soldiers with 5 EXCLUSIVE superpowers (verified against character class)
-## - Zero teleportation hacks, zero HDR flicker, complete input reset on Android resume
+## Strict Godot 4 Physics Player Controller (v2.2.0 root-cause physics fix):
+## - Separate stand/crouch CollisionShape2D nodes (ZERO runtime shape resizing!)
+## - True per-platform one-way drop-through using dual-foot raycast + slide collision
+##   + add/remove_collision_exception_with(specific_platform)
+## - Never disables solid floor/wall collisions or lower one-way platforms
+## - Complete real-time debug telemetry for on-device & headless CI verification
 
 signal hp_changed(hp: float, max_hp: float, shield: float)
 signal died
@@ -16,6 +18,9 @@ const COYOTE_TIME := 0.12
 const JUMP_BUFFER := 0.12
 const PHASE_DASH_SPEED := 780.0
 const PHASE_DASH_DUR := 0.24
+const STAND_H := 82.0
+const CROUCH_H := 52.0
+const DROP_DOWN_THRESHOLD := 0.35 # generous for angled thumb drags on virtual joystick
 
 var facing: int = 1
 var aim_dir: Vector2 = Vector2.RIGHT
@@ -40,6 +45,9 @@ var med_pulse_vfx_t: float = 0.0
 # Specific one-way platform drop-through exceptions (never disables solid floors/walls!)
 var _drop_exceptions: Array[Dictionary] = []
 var _drop_cooldown: float = 0.0
+var _detected_platform_name: String = "NONE"
+var _last_move_input: Vector2 = Vector2.ZERO
+var _physics_ticks: int = 0
 
 var _coyote: float = 0.0
 var _jump_buf: float = 0.0
@@ -58,15 +66,18 @@ var touch_super_pressed: bool = false
 
 var _sprite: Sprite2D
 var _muzzle: Sprite2D
-var _col: CollisionShape2D
-var _shape: RectangleShape2D
+var _stand_col: CollisionShape2D
+var _crouch_col: CollisionShape2D
 var world: Node = null
 
 func _ready() -> void:
-	collision_layer = 2 # Player
-	collision_mask = 1 | 64 | 128 # World, OneWay, Destructibles
+	collision_layer = 2 # Bit 2 = Player
+	collision_mask = 1 | 64 | 128 # World(1) | OneWay(64) | Destructibles(128)
+	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
+	up_direction = Vector2.UP
 	safe_margin = 0.08
 	floor_snap_length = 6.0
+	floor_stop_on_slope = true
 	add_to_group("player")
 
 	var ch := GameState.get_character()
@@ -79,12 +90,24 @@ func _ready() -> void:
 	dmg_mult = float(ch["dmg_mult"])
 	regen_hps = float(ch["regen_hps"])
 
-	_col = CollisionShape2D.new()
-	_shape = RectangleShape2D.new()
-	_shape.size = Vector2(36, 82)
-	_col.shape = _shape
-	_col.position = Vector2(0, -41)
-	add_child(_col)
+	# Separate static collision shapes — NEVER mutated while sliding on physics bodies!
+	_stand_col = CollisionShape2D.new()
+	_stand_col.name = "StandCol"
+	var s_sh := RectangleShape2D.new()
+	s_sh.size = Vector2(36, STAND_H)
+	_stand_col.shape = s_sh
+	_stand_col.position = Vector2(0, -STAND_H * 0.5)
+	_stand_col.disabled = false
+	add_child(_stand_col)
+
+	_crouch_col = CollisionShape2D.new()
+	_crouch_col.name = "CrouchCol"
+	var c_sh := RectangleShape2D.new()
+	c_sh.size = Vector2(36, CROUCH_H)
+	_crouch_col.shape = c_sh
+	_crouch_col.position = Vector2(0, -CROUCH_H * 0.5)
+	_crouch_col.disabled = true
+	add_child(_crouch_col)
 
 	_sprite = Sprite2D.new()
 	_sprite.texture = load("res://assets/sprites/characters_sheet.png")
@@ -102,15 +125,38 @@ func _ready() -> void:
 	_muzzle.z_index = 4
 	add_child(_muzzle)
 
+func _set_crouch_collision(crouching: bool) -> void:
+	if _stand_col.disabled == crouching and _crouch_col.disabled == (not crouching):
+		return
+	_stand_col.disabled = crouching
+	_crouch_col.disabled = not crouching
+
 func reset_input_state() -> void:
-	# Called on Android screen off/on, pause, focus loss so controls never stick!
 	touch_move = Vector2.ZERO
 	touch_fire = false
 	touch_jump_pressed = false
 	touch_super_pressed = false
 	_jump_buf = 0.0
 
+func get_active_height() -> float:
+	return CROUCH_H if is_crouching else STAND_H
+
+func get_debug_info() -> Dictionary:
+	return {
+		"pos": global_position,
+		"vel": velocity,
+		"on_floor": is_on_floor(),
+		"layer": collision_layer,
+		"mask": collision_mask,
+		"dropping": not _drop_exceptions.is_empty(),
+		"drop_count": _drop_exceptions.size(),
+		"platform": _detected_platform_name,
+		"joy": _last_move_input,
+		"ticks": _physics_ticks,
+	}
+
 func _physics_process(delta: float) -> void:
+	_physics_ticks += 1
 	if is_dead:
 		velocity.x = lerpf(velocity.x, 0.0, delta * 5.0)
 		velocity.y = minf(velocity.y + GRAVITY * delta, 980.0)
@@ -167,6 +213,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("crouch"): move_y += 1.0
 	move_x = clampf(move_x, -1.0, 1.0)
 	move_y = clampf(move_y, -1.0, 1.0)
+	_last_move_input = Vector2(move_x, move_y)
 
 	if Input.is_action_just_pressed("weapon_next"):
 		switch_weapon(1)
@@ -186,24 +233,23 @@ func _physics_process(delta: float) -> void:
 	else:
 		_jump_buf = maxf(0.0, _jump_buf - delta)
 
-	# Shadow Operative PHASE DASH — pure physics velocity + move_and_slide() (never passes through walls!)
+	var plat_below := _detect_one_way_below()
+	_detected_platform_name = plat_below.name if plat_below != null else "NONE"
+
+	# Shadow Operative PHASE DASH — pure physics velocity + move_and_slide()
 	if phase_dash_timer > 0.0:
 		phase_dash_timer = maxf(0.0, phase_dash_timer - delta)
 		velocity.x = facing * PHASE_DASH_SPEED
 		velocity.y = 0.0
 		is_crouching = false
-		_shape.size = Vector2(36, 82)
-		_col.position = Vector2(0, -41)
+		_set_crouch_collision(false)
 	else:
 		var cur_speed := base_speed * (1.25 if overdrive_timer > 0.0 else 1.0)
-		is_crouching = is_on_floor() and move_y > 0.52 and absf(move_x) < 0.45
+		is_crouching = is_on_floor() and move_y > 0.48 and absf(move_x) < 0.50
+		_set_crouch_collision(is_crouching)
 		if is_crouching:
-			_shape.size = Vector2(36, 52)
-			_col.position = Vector2(0, -26)
 			velocity.x = lerpf(velocity.x, 0.0, delta * 18.0)
 		else:
-			_shape.size = Vector2(36, 82)
-			_col.position = Vector2(0, -41)
 			var accel := 18.0 if is_on_floor() else 12.0
 			velocity.x = lerpf(velocity.x, move_x * cur_speed, delta * accel)
 
@@ -212,11 +258,15 @@ func _physics_process(delta: float) -> void:
 
 		if _jump_buf > 0.0:
 			# Priority: DOWN + JUMP drops smoothly through ONLY the specific one-way platform below feet!
-			if is_on_floor() and move_y > 0.50 and _drop_cooldown <= 0.0 and _try_drop_through_platform():
-				_jump_buf = 0.0
-				_coyote = 0.0
-				_drop_cooldown = 0.28
-				velocity.y = maxf(velocity.y, 130.0) # natural gravity hand-off, NO teleport!
+			if is_on_floor() and move_y >= DROP_DOWN_THRESHOLD and _drop_cooldown <= 0.0 and plat_below != null:
+				if _begin_drop_through(plat_below):
+					_jump_buf = 0.0
+					_coyote = 0.0
+					_drop_cooldown = 0.30
+					# Disable crouch immediately so collision clearance math is consistent while falling
+					is_crouching = false
+					_set_crouch_collision(false)
+					velocity.y = maxf(velocity.y, 160.0) # natural gravity hand-off, NO teleport!
 			elif _coyote > 0.0:
 				velocity.y = JUMP_VEL * jump_mult * (0.86 if low_gravity else 1.0)
 				_coyote = 0.0
@@ -235,7 +285,7 @@ func _physics_process(delta: float) -> void:
 	# 8-directional aim
 	if absf(move_x) < 0.2 and absf(move_y) < 0.2:
 		aim_dir = Vector2(facing, 0.0)
-	elif is_on_floor() and move_y > 0.52 and absf(move_x) < 0.45:
+	elif is_on_floor() and move_y > 0.48 and absf(move_x) < 0.50:
 		aim_dir = Vector2(facing, 0.0)
 	else:
 		var ang := atan2(move_y, move_x)
@@ -247,8 +297,8 @@ func _physics_process(delta: float) -> void:
 	if not was_floor and is_on_floor() and velocity.y >= 0.0:
 		AudioManager.play_sfx("sfx_land", 0.08, 0.45)
 
-	# Emergency void safety net only (normal containment uses real StaticBody2D walls & floor)
-	if global_position.y > 880.0:
+	# Emergency void safety net ONLY (far below stage floor)
+	if global_position.y > 900.0:
 		var rp := GameState.checkpoint_pos if GameState.has_checkpoint else Vector2(180.0, 580.0)
 		global_position = rp
 		velocity = Vector2.ZERO
@@ -259,36 +309,34 @@ func _physics_process(delta: float) -> void:
 
 	_update_animation(delta, move_x)
 
-func _try_drop_through_platform() -> bool:
-	# Inspect actual standing collision + short downward ray on layer 64 (OneWay) ONLY
-	var candidate: PhysicsBody2D = null
+func _detect_one_way_below() -> PhysicsBody2D:
+	# 1. Check actual floor slide collisions from Godot PhysicsServer2D
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var col_obj := c.get_collider()
 		if col_obj is PhysicsBody2D and col_obj.has_meta("is_one_way"):
 			if c.get_normal().y < -0.5:
-				candidate = col_obj as PhysicsBody2D
-				break
+				return col_obj as PhysicsBody2D
 
-	if candidate == null:
-		var space := get_world_2d().direct_space_state
-		if space != null:
-			var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0, -10), global_position + Vector2(0, 14), 64)
-			q.collide_with_areas = false
-			var hit := space.intersect_ray(q)
-			if not hit.is_empty():
-				var col_obj: Object = hit.get("collider")
-				if col_obj is PhysicsBody2D and col_obj.has_meta("is_one_way"):
-					candidate = col_obj as PhysicsBody2D
+	# 2. Fallback dual-foot raycast strictly on layer 64 (OneWay) — handles platform edges reliably!
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return null
+	for fx in [-14.0, 0.0, 14.0]:
+		var origin := global_position + Vector2(fx, -8.0)
+		var q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(0.0, 22.0), 64)
+		q.collide_with_areas = false
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var col_obj: Object = hit.get("collider")
+			if col_obj is PhysicsBody2D and col_obj.has_meta("is_one_way"):
+				return col_obj as PhysicsBody2D
+	return null
 
-	if candidate == null:
-		return false
-
-	# Ensure we don't duplicate exception for the same platform
+func _begin_drop_through(candidate: PhysicsBody2D) -> bool:
 	for entry in _drop_exceptions:
 		if entry["body"] == candidate:
 			return false
-
 	add_collision_exception_with(candidate)
 	var bottom_y := float(candidate.get_meta("bottom_y", global_position.y + 32.0))
 	_drop_exceptions.append({
@@ -307,9 +355,9 @@ func _update_drop_exceptions(delta: float) -> void:
 			_drop_exceptions.remove_at(i)
 			continue
 		entry["elapsed"] = float(entry["elapsed"]) + delta
-		var player_top := global_position.y - _shape.size.y
-		# Restore collision once player passes cleanly below that platform (or safety timeout)
-		if float(entry["elapsed"]) >= 0.12 and (player_top > float(entry["bottom_y"]) + 6.0 or float(entry["elapsed"]) > 0.72):
+		var player_top := global_position.y - get_active_height()
+		# Restore collision once player's head clears below the platform bottom (or safety timeout)
+		if float(entry["elapsed"]) >= 0.10 and (player_top > float(entry["bottom_y"]) + 4.0 or float(entry["elapsed"]) > 0.85):
 			remove_collision_exception_with(body)
 			_drop_exceptions.remove_at(i)
 
@@ -379,7 +427,6 @@ func switch_weapon(dir: int = 1) -> void:
 func trigger_special() -> void:
 	if is_dead or GameState.power_cooldown > 0.0:
 		return
-	# Strictly enforce ONE exclusive superpower per selected character!
 	var ch := GameState.get_character()
 	var pid := str(ch["default_power"])
 	var pdef := CharacterDB.get_power(pid)
@@ -463,7 +510,6 @@ func respawn(at_pos: Vector2) -> void:
 	GameState.hp = GameState.max_hp
 	_invuln = 2.0
 	reset_input_state()
-	# Clean any stale platform drop exceptions
 	for entry in _drop_exceptions:
 		if is_instance_valid(entry["body"]):
 			remove_collision_exception_with(entry["body"])

@@ -71,6 +71,11 @@ jobs:
           godot4 --headless --path . --import 2>&1 | tee /tmp/godot_import.log
           ! grep -E "SCRIPT ERROR:|Failed to load script" /tmp/godot_import.log
 
+      - name: Run Real Godot 4.3 Physics Test Suite (Floor, Walls, One-Way Drop-Through)
+        run: |
+          godot4 --headless --path . res://scenes/tests/physics_test.tscn 2>&1 | tee /tmp/physics_test.log
+          grep -q "ALL_PHYSICS_TESTS_PASSED" /tmp/physics_test.log
+
       - name: Build Signed ARM64-v8a Release APK
         run: |
           chmod +x tools/build_apk.sh

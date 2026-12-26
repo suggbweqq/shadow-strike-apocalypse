@@ -142,13 +142,15 @@ func _build_ground_and_platforms() -> void:
 	gvisual.z_index = 2
 	add_child(gvisual)
 
-	# Elevated one-way platforms with explicit metadata for per-platform drop-through!
+	# Elevated one-way platforms with explicit metadata & clear debug names for per-platform drop-through!
 	var plats: Array = stage_def["platforms"]
-	for p in plats:
+	for i in plats.size():
+		var p: Array = plats[i]
 		var px := float(p[0])
 		var py := float(p[1])
 		var pw := float(p[2])
 		var pb := StaticBody2D.new()
+		pb.name = "OneWayPlat_%d_Y%d" % [i, int(py)]
 		pb.collision_layer = 64 # OneWay
 		pb.collision_mask = 0
 		pb.set_meta("is_one_way", true)
