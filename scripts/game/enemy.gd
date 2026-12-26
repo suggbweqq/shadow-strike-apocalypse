@@ -300,6 +300,8 @@ func take_damage(amount: float) -> void:
 	_hp_bg.visible = true
 	var bw := 76.0 if is_miniboss else 46.0
 	_hp_bar.size.x = maxf(0.0, bw * (hp / max_hp))
+	if world and world.has_method("spawn_damage_number"):
+		world.spawn_damage_number(global_position + hit_offset, amount, Color(1.0, 0.90, 0.30))
 	if hp <= 0.0:
 		_die()
 

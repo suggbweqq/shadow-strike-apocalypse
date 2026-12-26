@@ -10,6 +10,7 @@ const GROUND_Y := 600.0
 const PROJ_POOL_SIZE := 160
 const EXP_POOL_SIZE := 20
 const SPARK_POOL_SIZE := 24
+const DMG_POOL_SIZE := 16
 
 var stage_def: Dictionary = {}
 var stage_len: float = 4400.0
@@ -30,6 +31,9 @@ var _exp_idx: int = 0
 var _spark_pool: Array[Sprite2D] = []
 var _spark_timers: Array[float] = []
 var _spark_idx: int = 0
+var _dmg_pool: Array[Label] = []
+var _dmg_timers: Array[float] = []
+var _dmg_idx: int = 0
 
 var _shake_mag: float = 0.0
 var _boss_triggered: bool = false
@@ -226,6 +230,19 @@ func _build_pools() -> void:
 		_spark_pool.append(sp)
 		_spark_timers.append(0.0)
 
+	# Pooled floating damage numbers (instant visual hit confirmation, zero GC spikes!)
+	for i in DMG_POOL_SIZE:
+		var dl := Label.new()
+		dl.visible = false
+		dl.z_index = 15
+		dl.add_theme_font_size_override("font_size", 16)
+		dl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		dl.add_theme_constant_override("shadow_offset_x", 1)
+		dl.add_theme_constant_override("shadow_offset_y", 1)
+		add_child(dl)
+		_dmg_pool.append(dl)
+		_dmg_timers.append(0.0)
+
 func _build_weather() -> void:
 	var gfx := int(GameState.get_setting("graphics_quality", 2))
 	if gfx == 0:
@@ -373,6 +390,14 @@ func _process(delta: float) -> void:
 			if _spark_timers[i] <= 0.0:
 				_spark_pool[i].visible = false
 
+	for i in DMG_POOL_SIZE:
+		if _dmg_timers[i] > 0.0:
+			_dmg_timers[i] -= delta
+			_dmg_pool[i].position.y -= 52.0 * delta
+			_dmg_pool[i].modulate.a = clampf(_dmg_timers[i] / 0.55, 0.0, 1.0)
+			if _dmg_timers[i] <= 0.0:
+				_dmg_pool[i].visible = false
+
 	if _shake_mag > 0.0:
 		_shake_mag = maxf(0.0, _shake_mag - delta * 26.0)
 		if bool(GameState.get_setting("screen_shake", true)):
@@ -430,6 +455,16 @@ func spawn_hit_spark(pos: Vector2, col: Color) -> void:
 	sp.visible = true
 	_spark_timers[_spark_idx] = 0.11
 	_spark_idx = (_spark_idx + 1) % SPARK_POOL_SIZE
+
+func spawn_damage_number(pos: Vector2, amount: float, col: Color = Color(1.0, 0.92, 0.35)) -> void:
+	var dl := _dmg_pool[_dmg_idx]
+	dl.text = str(int(round(amount)))
+	dl.position = pos + Vector2(randf_range(-12.0, 12.0), -18.0)
+	dl.add_theme_color_override("font_color", col)
+	dl.modulate.a = 1.0
+	dl.visible = true
+	_dmg_timers[_dmg_idx] = 0.55
+	_dmg_idx = (_dmg_idx + 1) % DMG_POOL_SIZE
 
 func spawn_enemy(etype: String, pos: Vector2, is_mb: bool = false, stage_scale: float = 1.0) -> void:
 	var e := EnemyUnit.new()
@@ -588,30 +623,37 @@ func _make_overlay(title: String, buttons: Array) -> CanvasLayer:
 
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.02, 0.03, 0.06, 0.80)
+	bg.color = Color(0.02, 0.03, 0.06, 0.78)
+	bg.theme = UITheme.theme
 	cl.add_child(bg)
 
+	var card := Panel.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -240; card.offset_top = -188; card.offset_right = 240; card.offset_bottom = 188
+	card.add_theme_stylebox_override("panel", UITheme.make_card(Color(0.05, 0.07, 0.13, 0.95), Color(0.0, 0.86, 1.0, 0.75), 14, 2))
+	bg.add_child(card)
+
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.offset_left = -220
-	box.offset_top = -170
-	box.offset_right = 220
-	box.offset_bottom = 170
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 30; box.offset_top = 26; box.offset_right = -30; box.offset_bottom = -24
 	box.add_theme_constant_override("separation", 12)
-	bg.add_child(box)
+	card.add_child(box)
 
 	var lbl := Label.new()
 	lbl.text = title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_font_size_override("font_size", 23)
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
 	box.add_child(lbl)
 
-	for item in buttons:
+	for i in buttons.size():
+		var item: Array = buttons[i]
 		var btn := Button.new()
 		btn.text = str(item[0])
-		btn.custom_minimum_size = Vector2(380, 52)
-		btn.add_theme_font_size_override("font_size", 19)
+		btn.custom_minimum_size = Vector2(380, 50)
+		btn.add_theme_font_size_override("font_size", 18)
+		if i == 0:
+			UITheme.style_primary_button(btn, Color(0.95, 0.24, 0.18))
 		var cb: Callable = item[1]
 		btn.pressed.connect(func():
 			AudioManager.play_sfx("sfx_ui_click", 0.03)

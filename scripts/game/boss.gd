@@ -171,6 +171,8 @@ func take_damage(amount: float) -> void:
 		return
 	hp = maxf(0.0, hp - amount)
 	_flash_t = 0.06
+	if world and world.has_method("spawn_damage_number"):
+		world.spawn_damage_number(global_position + Vector2(randf_range(-40, 40), -30), amount, Color(1.0, 0.55, 0.20))
 	var frac := hp / max_hp
 	var new_phase := 3 if frac <= 0.33 else (2 if frac <= 0.66 else 1)
 	if new_phase > phase:
