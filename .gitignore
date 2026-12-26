@@ -1,0 +1,7 @@
+.godot/
+build/
+*.zip
+android/release.keystore
+android/build/
+*.import
+__pycache__/

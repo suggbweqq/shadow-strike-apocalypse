@@ -1,0 +1,80 @@
+name: Build Android ARM64 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.3
+      JAVA_VERSION: 17
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup OpenJDK 17 (Free / GPLv2+CE)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Free Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build Tools & Platform 34
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Download Godot 4.3 (MIT) & Android Export Templates
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot4
+          sudo chmod +x /usr/local/bin/godot4
+
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz -O templates.zip
+          unzip -q templates.zip -d templates_tmp
+          mv templates_tmp/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -rf templates.zip templates_tmp Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+
+      - name: Configure Godot 4.3 Android Editor Settings
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.3.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          EOF
+
+      - name: Validate project assets & GDScript
+        run: python3 tools/validate_project.py
+
+      - name: Build Signed ARM64-v8a Release APK
+        run: |
+          chmod +x tools/build_apk.sh
+          ./tools/build_apk.sh
+
+      - name: Verify APK Architecture & Signature
+        run: |
+          APK="build/SHADOW_STRIKE_APOCALYPSE.apk"
+          ls -lh "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          echo "=== Native Libraries in APK ==="
+          unzip -l "$APK" | grep "lib/" || true
+          unzip -l "$APK" | grep "lib/arm64-v8a/libgodot_android.so"
+
+      - name: Upload Signed ARM64 APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHADOW_STRIKE_APOCALYPSE-arm64-apk
+          path: build/SHADOW_STRIKE_APOCALYPSE.apk
+          retention-days: 30
