@@ -1,9 +1,10 @@
 class_name GameWorld
 extends Node2D
-## Upgraded v2 GameWorld:
-## - Fixed right-side flicker (2560px mirrored parallax + pooled hit sparks + clamped camera)
-## - Solid boundary walls & deep ground collision
-## - All 20 stages, 5 soldier classes, 5 special powers, 8 military enemy archetypes, 12 bosses
+## v2.1 GameWorld:
+## - Fixed Android screen OFF/ON freeze bug (explicit pause/resume + input/audio/viewport recovery)
+## - Strict physics containment (real StaticBody2D walls + Boss Arena Gate + per-platform drop metadata)
+## - Zero orphaned await timers (delta-driven respawn & victory timers)
+## - 5 exclusive superpowers (incl. Medical Pulse, Phase Dash, Combat Drone, Iron Shield, Overdrive)
 
 const GROUND_Y := 600.0
 const PROJ_POOL_SIZE := 96
@@ -19,6 +20,7 @@ var _player: PlayerController
 var _hud: GameHUD
 var _touch: TouchControls
 var _boss: BossEntity = null
+var _boss_gate_col: CollisionShape2D = null
 var _overlay: CanvasLayer = null
 
 var _proj_pool: Array[ProjectileNode] = []
@@ -37,8 +39,11 @@ var _checkpoint_beacon: ColorRect = null
 var _checkpoint_x: float = 2000.0
 var _paused: bool = false
 var _stage_finished: bool = false
+var _pending_respawn_t: float = 0.0
+var _pending_victory_t: float = 0.0
 
 func _ready() -> void:
+	Engine.time_scale = 1.0
 	stage_def = LevelDB.get_stage(GameState.current_stage)
 	stage_len = float(stage_def["length"])
 	theme = str(stage_def["theme"])
@@ -64,22 +69,44 @@ func _ready() -> void:
 	show_toast("STAGE %d/20: %s" % [GameState.current_stage, str(stage_def["name"])], 2.8)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if not _paused and not _stage_finished:
+	if _stage_finished:
+		return
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
+			_handle_app_suspend()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_handle_app_resume()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
 			toggle_pause()
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		toggle_pause()
+
+func _handle_app_suspend() -> void:
+	SaveSystem.save_game()
+	if _touch != null:
+		_touch.reset_all_touches()
+	elif _player != null:
+		_player.reset_input_state()
+	AudioManager.set_app_suspended(true)
+	if not _paused:
+		_paused = true
+		get_tree().paused = true
+		_show_pause_overlay("GAME PAUSED — TAP RESUME")
+
+func _handle_app_resume() -> void:
+	Engine.time_scale = 1.0
+	AudioManager.set_app_suspended(false)
+	if _touch != null:
+		_touch.reset_all_touches()
+		_touch.apply_layout()
+	elif _player != null:
+		_player.reset_input_state()
+	queue_redraw()
+	if _paused and _overlay == null:
+		_show_pause_overlay("WELCOME BACK — TAP RESUME")
 
 func _build_parallax() -> void:
-	# Fixed right-side gap/flicker on 19.5:9 / 20:9 / 21:9 phones by spanning 2560px per mirror tile!
 	var pb := ParallaxBackground.new()
 	add_child(pb)
-
-	var layers := [
-		["sky",  0.04, 0.0],
-		["mid",  0.20, 0.0],
-		["near", 0.44, 0.0],
-	]
+	var layers := [["sky", 0.04, 0.0], ["mid", 0.20, 0.0], ["near", 0.44, 0.0]]
 	for cfg in layers:
 		var pl := ParallaxLayer.new()
 		pl.motion_scale = Vector2(float(cfg[1]), float(cfg[2]))
@@ -96,7 +123,6 @@ func _build_parallax() -> void:
 func _build_ground_and_platforms() -> void:
 	var gtex := load("res://assets/tiles/ground_%s.png" % theme) as Texture2D
 
-	# Deep solid ground floor extending far past both stage ends
 	var ground_body := StaticBody2D.new()
 	ground_body.collision_layer = 1
 	ground_body.collision_mask = 0
@@ -116,7 +142,7 @@ func _build_ground_and_platforms() -> void:
 	gvisual.z_index = 2
 	add_child(gvisual)
 
-	# Elevated one-way platforms (thick enough to prevent tunneling)
+	# Elevated one-way platforms with explicit metadata for per-platform drop-through!
 	var plats: Array = stage_def["platforms"]
 	for p in plats:
 		var px := float(p[0])
@@ -125,6 +151,8 @@ func _build_ground_and_platforms() -> void:
 		var pb := StaticBody2D.new()
 		pb.collision_layer = 64 # OneWay
 		pb.collision_mask = 0
+		pb.set_meta("is_one_way", true)
+		pb.set_meta("bottom_y", py + 32.0)
 		var cs := CollisionShape2D.new()
 		var rs := RectangleShape2D.new()
 		rs.size = Vector2(pw, 32.0)
@@ -143,7 +171,7 @@ func _build_ground_and_platforms() -> void:
 		pt.z_index = 1
 		add_child(pt)
 
-	# Solid left & right boundary walls
+	# Real solid left & right stage walls
 	for wx in [-40.0, stage_len + 40.0]:
 		var wall := StaticBody2D.new()
 		wall.collision_layer = 1
@@ -154,6 +182,18 @@ func _build_ground_and_platforms() -> void:
 		wcol.position = Vector2(wx, 240)
 		wall.add_child(wcol)
 		add_child(wall)
+
+	# Real StaticBody2D Boss Arena Left Gate (disabled until boss fight starts!)
+	var gate := StaticBody2D.new()
+	gate.collision_layer = 1
+	_boss_gate_col = CollisionShape2D.new()
+	var g_sh := RectangleShape2D.new()
+	g_sh.size = Vector2(36, 900)
+	_boss_gate_col.shape = g_sh
+	_boss_gate_col.position = Vector2(_boss_arena_left - 18.0, 260.0)
+	_boss_gate_col.disabled = true
+	gate.add_child(_boss_gate_col)
+	add_child(gate)
 
 func _build_pools() -> void:
 	for i in PROJ_POOL_SIZE:
@@ -280,8 +320,6 @@ func _populate_stage() -> void:
 func _spawn_player() -> void:
 	_player = PlayerController.new()
 	_player.position = Vector2(180.0, GROUND_Y - 6.0)
-	_player.stage_right_limit = stage_len
-	_player.arena_left_limit = 0.0
 	_player.low_gravity = (theme == "station")
 	_player.world = self
 	_player.died.connect(_on_player_died)
@@ -301,7 +339,16 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("pause"):
 		toggle_pause()
 
-	# Update pooled hit sparks (zero allocations, zero flicker!)
+	# Delta-driven respawn & victory timers (zero orphaned await timers on Android pause/resume!)
+	if _pending_respawn_t > 0.0:
+		_pending_respawn_t -= delta
+		if _pending_respawn_t <= 0.0:
+			_execute_respawn_or_gameover()
+	if _pending_victory_t > 0.0:
+		_pending_victory_t -= delta
+		if _pending_victory_t <= 0.0:
+			_show_victory_overlay()
+
 	for i in SPARK_POOL_SIZE:
 		if _spark_timers[i] > 0.0:
 			_spark_timers[i] -= delta
@@ -310,7 +357,6 @@ func _process(delta: float) -> void:
 			if _spark_timers[i] <= 0.0:
 				_spark_pool[i].visible = false
 
-	# Gentle clamped camera shake
 	if _shake_mag > 0.0:
 		_shake_mag = maxf(0.0, _shake_mag - delta * 26.0)
 		if bool(GameState.get_setting("screen_shake", true)):
@@ -327,11 +373,13 @@ func _process(delta: float) -> void:
 		GameState.has_checkpoint = true
 		_checkpoint_beacon.color = Color(0.15, 1.0, 0.45)
 		AudioManager.play_sfx("sfx_checkpoint", 0.02)
+		SaveSystem.save_game()
 		show_toast("CHECKPOINT REACHED!")
 
 	if not _boss_triggered and _player and _player.position.x >= _boss_arena_left + 140.0:
 		_boss_triggered = true
-		_player.arena_left_limit = _boss_arena_left
+		if _boss_gate_col != null:
+			_boss_gate_col.set_deferred("disabled", false)
 		_cam.limit_left = int(_boss_arena_left)
 		if _boss and is_instance_valid(_boss):
 			_boss.activate()
@@ -374,43 +422,18 @@ func _spawn_destructible(kind: String, pos: Vector2, drop: String) -> void:
 	d.setup(kind, theme, pos, drop, self)
 	add_child(d)
 
-func trigger_emp_blast(center: Vector2) -> void:
-	clear_enemy_bullets()
-	add_shake(7.0)
-	spawn_explosion(center, 2.0)
-	show_toast("EMP BLAST — MACHINERY DISABLED!")
-	for grp in ["enemies", "boss"]:
-		for e in get_tree().get_nodes_in_group(grp):
-			if is_instance_valid(e) and center.distance_to(e.global_position) < 620.0:
-				if e.has_method("apply_emp_stun"):
-					e.apply_emp_stun(4.5)
-				if e.has_method("take_damage"):
-					e.take_damage(85.0)
-
-func trigger_airstrike(start_pos: Vector2, dir: int) -> void:
-	show_toast("AIRSTRIKE INBOUND!")
-	for i in 5:
-		_schedule_strike(start_pos.x + i * 130.0 * dir, i * 0.22)
-
-func _schedule_strike(strike_x: float, delay: float) -> void:
-	await get_tree().create_timer(delay).timeout
-	if not is_inside_tree() or _stage_finished:
-		return
-	var pos := Vector2(clampf(strike_x, 60.0, stage_len - 60.0), GROUND_Y - 40.0)
-	spawn_explosion(pos, 1.85)
-	add_shake(6.5)
-	AudioManager.play_sfx("sfx_explosion_big", 0.08, 0.72)
-	for grp in ["enemies", "boss", "destructibles"]:
-		for e in get_tree().get_nodes_in_group(grp):
-			if is_instance_valid(e) and e.get("is_dead") != true and pos.distance_to(e.global_position) <= 155.0:
-				e.take_damage(135.0)
+func trigger_medical_pulse(center: Vector2) -> void:
+	show_toast("MEDICAL PULSE (+45 HP, +15 SHIELD)!")
+	for pr in _proj_pool:
+		if pr.active and not pr.friendly and center.distance_to(pr.global_position) < 260.0:
+			pr.deactivate()
 
 func spawn_ally_drone(player: Node2D, duration: float) -> void:
 	var drone := AllyDrone.new()
 	drone.global_position = player.global_position + Vector2(0, -110)
 	drone.setup(player, self, duration)
 	add_child(drone)
-	show_toast("TACTICAL DRONE DEPLOYED!")
+	show_toast("COMBAT DRONE DEPLOYED!")
 
 func clear_enemy_bullets() -> void:
 	for pr in _proj_pool:
@@ -435,13 +458,16 @@ func _on_boss_defeated(_pos: Vector2) -> void:
 	_hud.hide_boss_bar()
 	GameState.complete_current_stage()
 	AudioManager.play_music("music_victory")
-	await get_tree().create_timer(1.2).timeout
-	_show_victory_overlay()
+	_pending_victory_t = 1.2
 
 func _on_player_died() -> void:
 	if _stage_finished:
 		return
-	await get_tree().create_timer(1.1).timeout
+	_pending_respawn_t = 1.1
+
+func _execute_respawn_or_gameover() -> void:
+	if _stage_finished:
+		return
 	if GameState.lives > 1:
 		GameState.lives -= 1
 		var rp := GameState.checkpoint_pos if GameState.has_checkpoint else Vector2(180.0, GROUND_Y - 6.0)
@@ -461,8 +487,13 @@ func toggle_pause() -> void:
 	_paused = not _paused
 	get_tree().paused = _paused
 	if _paused:
-		_show_pause_overlay()
+		if _touch != null:
+			_touch.reset_all_touches()
+		_show_pause_overlay("PAUSED")
 	else:
+		Engine.time_scale = 1.0
+		if _touch != null:
+			_touch.reset_all_touches()
 		_clear_overlay()
 
 func _clear_overlay() -> void:
@@ -470,9 +501,9 @@ func _clear_overlay() -> void:
 		_overlay.queue_free()
 		_overlay = null
 
-func _show_pause_overlay() -> void:
+func _show_pause_overlay(title: String = "PAUSED") -> void:
 	_clear_overlay()
-	_overlay = _make_overlay("PAUSED", [
+	_overlay = _make_overlay(title, [
 		["RESUME", Callable(self, "toggle_pause")],
 		["RESTART STAGE", Callable(self, "_action_restart_stage")],
 		["CHARACTER SELECT", Callable(self, "_action_char_select")],
@@ -548,7 +579,7 @@ func _make_overlay(title: String, buttons: Array) -> CanvasLayer:
 	var lbl := Label.new()
 	lbl.text = title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_font_size_override("font_size", 24)
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
 	box.add_child(lbl)
 

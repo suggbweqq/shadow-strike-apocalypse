@@ -213,8 +213,9 @@ func _physics_process(delta: float) -> void:
 			move_and_slide()
 		"tactical":
 			var tx := player.global_position.x + (250.0 if global_position.x > player.global_position.x else -250.0)
-			position.x = lerpf(position.x, tx, delta * 0.9 * speed_mult)
-			position.y = _base_y + sin(_anim_t * 2.8) * 42.0
+			var ty := _base_y + sin(_anim_t * 2.8) * 42.0
+			velocity = Vector2((tx - global_position.x) * 1.4 * speed_mult, (ty - global_position.y) * 3.0)
+			move_and_slide()
 		"turret":
 			velocity = Vector2.ZERO
 

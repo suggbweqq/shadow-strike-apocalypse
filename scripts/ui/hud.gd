@@ -158,8 +158,8 @@ func _on_achievement(_id: String, title: String) -> void:
 	show_toast("ACHIEVEMENT: " + title, 3.0)
 
 func _process(delta: float) -> void:
-	# Smooth live power cooldown bar
-	var pdef := CharacterDB.get_power(GameState.selected_power_id)
+	# Smooth live exclusive superpower cooldown bar
+	var pdef := CharacterDB.get_power(GameState.get_selected_power())
 	var ready := GameState.power_cooldown <= 0.0
 	_power_bar.size.x = 178.0 * clampf(GameState.surge_energy / 100.0, 0.0, 1.0)
 	_power_bar.color = pdef["color"] if ready else Color(0.55, 0.58, 0.68)

@@ -55,8 +55,7 @@ var weapon_levels: Dictionary = {}
 
 func _ready() -> void:
 	selected_character_idx = clampi(int(SaveSystem.data.get("selected_character", 0)), 0, CharacterDB.get_character_count() - 1)
-	var ch := CharacterDB.get_character(selected_character_idx)
-	selected_power_id = str(SaveSystem.data.get("selected_power", ch["default_power"]))
+	selected_power_id = CharacterDB.get_character_power(selected_character_idx)
 	reset_weapon_inventory()
 
 func _process(delta: float) -> void:
@@ -81,11 +80,14 @@ func set_character(idx: int) -> void:
 	SaveSystem.data["selected_power"] = selected_power_id
 	SaveSystem.save_game()
 
-func set_power(pid: String) -> void:
-	if CharacterDB.POWERS.has(pid):
-		selected_power_id = pid
-		SaveSystem.data["selected_power"] = pid
-		SaveSystem.save_game()
+func set_power(_pid: String) -> void:
+	# Each character has ONE locked exclusive superpower!
+	selected_power_id = CharacterDB.get_character_power(selected_character_idx)
+	SaveSystem.data["selected_power"] = selected_power_id
+	SaveSystem.save_game()
+
+func get_selected_power() -> String:
+	return CharacterDB.get_character_power(selected_character_idx)
 
 func get_difficulty() -> int:
 	return clampi(int(SaveSystem.data.get("difficulty", 1)), 0, 2)

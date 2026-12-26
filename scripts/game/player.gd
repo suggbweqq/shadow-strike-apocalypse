@@ -1,6 +1,9 @@
 class_name PlayerController
 extends CharacterBody2D
-## 5 Distinct Playable Soldier Classes + 5 Real Special Powers + Fixed Physics & Zero-Flicker Visuals.
+## Strict Godot 4 Physics Player Controller:
+## - True per-platform one-way drop-through (add/remove_collision_exception_with)
+## - 5 playable soldiers with 5 EXCLUSIVE superpowers (verified against character class)
+## - Zero teleportation hacks, zero HDR flicker, complete input reset on Android resume
 
 signal hp_changed(hp: float, max_hp: float, shield: float)
 signal died
@@ -11,16 +14,18 @@ const JUMP_VEL := -595.0
 const DOUBLE_JUMP_VEL := -535.0
 const COYOTE_TIME := 0.12
 const JUMP_BUFFER := 0.12
+const PHASE_DASH_SPEED := 780.0
+const PHASE_DASH_DUR := 0.24
 
 var facing: int = 1
 var aim_dir: Vector2 = Vector2.RIGHT
 var is_crouching: bool = false
 var is_dead: bool = false
 var low_gravity: bool = false
-var stage_right_limit: float = 4400.0
-var arena_left_limit: float = 0.0
 
+var char_id: String = "assault"
 var char_row: int = 0
+var exclusive_power: String = "overdrive"
 var base_speed: float = 350.0
 var jump_mult: float = 1.0
 var fire_rate_mult: float = 1.0
@@ -29,13 +34,18 @@ var regen_hps: float = 0.0
 
 var overdrive_timer: float = 0.0
 var shield_dome_timer: float = 0.0
+var phase_dash_timer: float = 0.0
+var med_pulse_vfx_t: float = 0.0
+
+# Specific one-way platform drop-through exceptions (never disables solid floors/walls!)
+var _drop_exceptions: Array[Dictionary] = []
+var _drop_cooldown: float = 0.0
 
 var _coyote: float = 0.0
 var _jump_buf: float = 0.0
 var _jumps_left: int = 2
 var _fire_cd: float = 0.0
 var _invuln: float = 0.0
-var _drop_through_timer: float = 0.0
 var _anim_time: float = 0.0
 var _recoil_offset: float = 0.0
 var _flash_timer: float = 0.0
@@ -44,7 +54,7 @@ var _muzzle_timer: float = 0.0
 var touch_move: Vector2 = Vector2.ZERO
 var touch_fire: bool = false
 var touch_jump_pressed: bool = false
-var touch_crouch: bool = false
+var touch_super_pressed: bool = false
 
 var _sprite: Sprite2D
 var _muzzle: Sprite2D
@@ -60,7 +70,9 @@ func _ready() -> void:
 	add_to_group("player")
 
 	var ch := GameState.get_character()
+	char_id = str(ch["id"])
 	char_row = int(ch["row"])
+	exclusive_power = str(ch["default_power"])
 	base_speed = float(ch["move_speed"])
 	jump_mult = float(ch["jump_mult"])
 	fire_rate_mult = float(ch["fire_rate_mult"])
@@ -90,47 +102,60 @@ func _ready() -> void:
 	_muzzle.z_index = 4
 	add_child(_muzzle)
 
+func reset_input_state() -> void:
+	# Called on Android screen off/on, pause, focus loss so controls never stick!
+	touch_move = Vector2.ZERO
+	touch_fire = false
+	touch_jump_pressed = false
+	touch_super_pressed = false
+	_jump_buf = 0.0
+
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		velocity.x = lerpf(velocity.x, 0.0, delta * 5.0)
-		velocity.y += GRAVITY * delta
+		velocity.y = minf(velocity.y + GRAVITY * delta, 980.0)
 		move_and_slide()
 		_sprite.frame = char_row * 8 + 7
 		return
 
-	# Passive Medic health regeneration
+	_update_drop_exceptions(delta)
+
 	if regen_hps > 0.0 and GameState.hp < GameState.max_hp:
 		GameState.hp = minf(GameState.max_hp, GameState.hp + regen_hps * delta)
 
+	if _drop_cooldown > 0.0:
+		_drop_cooldown = maxf(0.0, _drop_cooldown - delta)
 	if overdrive_timer > 0.0:
 		overdrive_timer = maxf(0.0, overdrive_timer - delta)
 	if shield_dome_timer > 0.0:
 		shield_dome_timer = maxf(0.0, shield_dome_timer - delta)
 		if shield_dome_timer <= 0.0 and GameState.shield > 0.0:
 			GameState.shield = maxf(0.0, GameState.shield - 40.0)
-		queue_redraw()
-	elif overdrive_timer > 0.0:
+	if med_pulse_vfx_t > 0.0:
+		med_pulse_vfx_t = maxf(0.0, med_pulse_vfx_t - delta)
+	if shield_dome_timer > 0.0 or overdrive_timer > 0.0 or phase_dash_timer > 0.0 or med_pulse_vfx_t > 0.0:
 		queue_redraw()
 
 	if _invuln > 0.0:
-		_invuln -= delta
+		_invuln = maxf(0.0, _invuln - delta)
 		_sprite.modulate.a = 0.55 if int(_invuln * 16.0) % 2 == 0 else 1.0
 	else:
 		_sprite.modulate.a = 1.0
 
-	# Clamped 0..1 flash (prevents Android GLES3 HDR flicker artifacts!)
 	if _flash_timer > 0.0:
-		_flash_timer -= delta
+		_flash_timer = maxf(0.0, _flash_timer - delta)
 		_sprite.modulate = Color(1.0, 0.42, 0.42, _sprite.modulate.a)
+	elif phase_dash_timer > 0.0:
+		_sprite.modulate = Color(1.0, 0.55, 0.9, 0.72)
 	elif overdrive_timer > 0.0:
-		_sprite.modulate = Color(1.0, 0.85, 0.95, _sprite.modulate.a)
+		_sprite.modulate = Color(1.0, 0.85, 0.75, _sprite.modulate.a)
 	else:
 		_sprite.modulate = Color(1.0, 1.0, 1.0, _sprite.modulate.a)
 
 	if _fire_cd > 0.0:
-		_fire_cd -= delta
+		_fire_cd = maxf(0.0, _fire_cd - delta)
 	if _muzzle_timer > 0.0:
-		_muzzle_timer -= delta
+		_muzzle_timer = maxf(0.0, _muzzle_timer - delta)
 		_muzzle.visible = _muzzle_timer > 0.0
 	_recoil_offset = lerpf(_recoil_offset, 0.0, delta * 18.0)
 
@@ -139,19 +164,15 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("move_left"): move_x -= 1.0
 	if Input.is_action_pressed("move_right"): move_x += 1.0
 	if Input.is_action_pressed("aim_up"): move_y -= 1.0
-	if Input.is_action_pressed("crouch") or touch_crouch: move_y += 1.0
+	if Input.is_action_pressed("crouch"): move_y += 1.0
 	move_x = clampf(move_x, -1.0, 1.0)
 	move_y = clampf(move_y, -1.0, 1.0)
 
 	if Input.is_action_just_pressed("weapon_next"):
 		switch_weapon(1)
-	if Input.is_action_just_pressed("special"):
+	if Input.is_action_just_pressed("special") or touch_super_pressed:
+		touch_super_pressed = false
 		trigger_special()
-
-	if _drop_through_timer > 0.0:
-		_drop_through_timer -= delta
-		if _drop_through_timer <= 0.0:
-			collision_mask |= 64
 
 	if is_on_floor():
 		_coyote = COYOTE_TIME
@@ -165,47 +186,56 @@ func _physics_process(delta: float) -> void:
 	else:
 		_jump_buf = maxf(0.0, _jump_buf - delta)
 
-	var cur_speed := base_speed * (1.25 if overdrive_timer > 0.0 else 1.0)
-	is_crouching = is_on_floor() and move_y > 0.55 and absf(move_x) < 0.45
-	if is_crouching:
-		_shape.size = Vector2(36, 52)
-		_col.position = Vector2(0, -26)
-		velocity.x = lerpf(velocity.x, 0.0, delta * 18.0)
-	else:
+	# Shadow Operative PHASE DASH — pure physics velocity + move_and_slide() (never passes through walls!)
+	if phase_dash_timer > 0.0:
+		phase_dash_timer = maxf(0.0, phase_dash_timer - delta)
+		velocity.x = facing * PHASE_DASH_SPEED
+		velocity.y = 0.0
+		is_crouching = false
 		_shape.size = Vector2(36, 82)
 		_col.position = Vector2(0, -41)
-		var accel := 18.0 if is_on_floor() else 12.0
-		velocity.x = lerpf(velocity.x, move_x * cur_speed, delta * accel)
+	else:
+		var cur_speed := base_speed * (1.25 if overdrive_timer > 0.0 else 1.0)
+		is_crouching = is_on_floor() and move_y > 0.52 and absf(move_x) < 0.45
+		if is_crouching:
+			_shape.size = Vector2(36, 52)
+			_col.position = Vector2(0, -26)
+			velocity.x = lerpf(velocity.x, 0.0, delta * 18.0)
+		else:
+			_shape.size = Vector2(36, 82)
+			_col.position = Vector2(0, -41)
+			var accel := 18.0 if is_on_floor() else 12.0
+			velocity.x = lerpf(velocity.x, move_x * cur_speed, delta * accel)
 
-	if absf(move_x) > 0.12:
-		facing = 1 if move_x > 0.0 else -1
+		if absf(move_x) > 0.12:
+			facing = 1 if move_x > 0.0 else -1
 
-	if _jump_buf > 0.0:
-		if is_on_floor() and move_y > 0.65 and position.y < 590.0:
-			# Only drop through elevated one-way platforms, never main floor!
-			collision_mask &= ~64
-			_drop_through_timer = 0.22
-			position.y += 4.0
-			_jump_buf = 0.0
-		elif _coyote > 0.0:
-			velocity.y = JUMP_VEL * jump_mult * (0.86 if low_gravity else 1.0)
-			_coyote = 0.0
-			_jump_buf = 0.0
-			_jumps_left = 1
-			AudioManager.play_sfx("sfx_jump", 0.05)
-		elif _jumps_left > 0:
-			velocity.y = DOUBLE_JUMP_VEL * jump_mult * (0.86 if low_gravity else 1.0)
-			_jump_buf = 0.0
-			_jumps_left = 0
-			AudioManager.play_sfx("sfx_double_jump", 0.05)
+		if _jump_buf > 0.0:
+			# Priority: DOWN + JUMP drops smoothly through ONLY the specific one-way platform below feet!
+			if is_on_floor() and move_y > 0.50 and _drop_cooldown <= 0.0 and _try_drop_through_platform():
+				_jump_buf = 0.0
+				_coyote = 0.0
+				_drop_cooldown = 0.28
+				velocity.y = maxf(velocity.y, 130.0) # natural gravity hand-off, NO teleport!
+			elif _coyote > 0.0:
+				velocity.y = JUMP_VEL * jump_mult * (0.86 if low_gravity else 1.0)
+				_coyote = 0.0
+				_jump_buf = 0.0
+				_jumps_left = 1
+				AudioManager.play_sfx("sfx_jump", 0.05)
+			elif _jumps_left > 0:
+				velocity.y = DOUBLE_JUMP_VEL * jump_mult * (0.86 if low_gravity else 1.0)
+				_jump_buf = 0.0
+				_jumps_left = 0
+				AudioManager.play_sfx("sfx_double_jump", 0.05)
 
-	var g := LOW_GRAVITY if low_gravity else GRAVITY
-	velocity.y = minf(velocity.y + g * delta, 980.0)
+		var g := LOW_GRAVITY if low_gravity else GRAVITY
+		velocity.y = minf(velocity.y + g * delta, 980.0)
 
 	# 8-directional aim
 	if absf(move_x) < 0.2 and absf(move_y) < 0.2:
 		aim_dir = Vector2(facing, 0.0)
-	elif is_on_floor() and move_y > 0.55 and absf(move_x) < 0.45:
+	elif is_on_floor() and move_y > 0.52 and absf(move_x) < 0.45:
 		aim_dir = Vector2(facing, 0.0)
 	else:
 		var ang := atan2(move_y, move_x)
@@ -217,17 +247,71 @@ func _physics_process(delta: float) -> void:
 	if not was_floor and is_on_floor() and velocity.y >= 0.0:
 		AudioManager.play_sfx("sfx_land", 0.08, 0.45)
 
-	# Strictly clamp inside world walls (prevents clipping/teleporting out of bounds)
-	position.x = clampf(position.x, arena_left_limit + 28.0, stage_right_limit - 28.0)
-	if position.y > 602.0:
-		position.y = 600.0
-		velocity.y = 0.0
+	# Emergency void safety net only (normal containment uses real StaticBody2D walls & floor)
+	if global_position.y > 880.0:
+		var rp := GameState.checkpoint_pos if GameState.has_checkpoint else Vector2(180.0, 580.0)
+		global_position = rp
+		velocity = Vector2.ZERO
 
 	var firing := Input.is_action_pressed("fire") or touch_fire
 	if firing and _fire_cd <= 0.0:
 		_fire_weapon()
 
-	_update_animation(delta, move_x, firing)
+	_update_animation(delta, move_x)
+
+func _try_drop_through_platform() -> bool:
+	# Inspect actual standing collision + short downward ray on layer 64 (OneWay) ONLY
+	var candidate: PhysicsBody2D = null
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var col_obj := c.get_collider()
+		if col_obj is PhysicsBody2D and col_obj.has_meta("is_one_way"):
+			if c.get_normal().y < -0.5:
+				candidate = col_obj as PhysicsBody2D
+				break
+
+	if candidate == null:
+		var space := get_world_2d().direct_space_state
+		if space != null:
+			var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0, -10), global_position + Vector2(0, 14), 64)
+			q.collide_with_areas = false
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				var col_obj: Object = hit.get("collider")
+				if col_obj is PhysicsBody2D and col_obj.has_meta("is_one_way"):
+					candidate = col_obj as PhysicsBody2D
+
+	if candidate == null:
+		return false
+
+	# Ensure we don't duplicate exception for the same platform
+	for entry in _drop_exceptions:
+		if entry["body"] == candidate:
+			return false
+
+	add_collision_exception_with(candidate)
+	var bottom_y := float(candidate.get_meta("bottom_y", global_position.y + 32.0))
+	_drop_exceptions.append({
+		"body": candidate,
+		"bottom_y": bottom_y,
+		"elapsed": 0.0,
+	})
+	AudioManager.play_sfx("sfx_jump", 0.14, 0.35)
+	return true
+
+func _update_drop_exceptions(delta: float) -> void:
+	for i in range(_drop_exceptions.size() - 1, -1, -1):
+		var entry := _drop_exceptions[i]
+		var body: PhysicsBody2D = entry["body"]
+		if not is_instance_valid(body):
+			_drop_exceptions.remove_at(i)
+			continue
+		entry["elapsed"] = float(entry["elapsed"]) + delta
+		var player_top := global_position.y - _shape.size.y
+		# Restore collision once player passes cleanly below that platform (or safety timeout)
+		if float(entry["elapsed"]) >= 0.12 and (player_top > float(entry["bottom_y"]) + 6.0 or float(entry["elapsed"]) > 0.72):
+			remove_collision_exception_with(body)
+			_drop_exceptions.remove_at(i)
 
 func _fire_weapon() -> void:
 	var wid := GameState.get_current_weapon()
@@ -261,7 +345,7 @@ func _fire_weapon() -> void:
 	_fire_cd = maxf(0.04, fr)
 	_recoil_offset = float(def["recoil"])
 
-	var muzzle_origin := Vector2(position.x, position.y - (32.0 if is_crouching else 58.0))
+	var muzzle_origin := Vector2(global_position.x, global_position.y - (32.0 if is_crouching else 58.0))
 	var spawn_pos := muzzle_origin + aim_dir * 34.0
 	var base_ang := aim_dir.angle()
 
@@ -292,57 +376,43 @@ func switch_weapon(dir: int = 1) -> void:
 	GameState.cycle_weapon(dir)
 	AudioManager.play_sfx("sfx_switch_weapon", 0.04, 0.85)
 
-func throw_grenade() -> void:
-	if is_dead or GameState.grenades <= 0:
-		return
-	GameState.grenades -= 1
-	AudioManager.play_sfx("sfx_grenade", 0.06, 0.95)
-	if world and world.has_method("spawn_projectile"):
-		world.spawn_projectile({
-			"pos": position + Vector2(facing * 24.0, -56.0),
-			"vel": Vector2(facing * 490.0, -390.0),
-			"damage": 140.0, "friendly": true, "kind": "grenade",
-			"color": Color(1.0, 0.55, 0.15), "radius": 14.0, "life": 1.7,
-			"splash": 140.0, "bounce": true, "gravity": 860.0,
-		})
-	GameState.emit_signal("stats_changed")
-
 func trigger_special() -> void:
-	if is_dead:
+	if is_dead or GameState.power_cooldown > 0.0:
 		return
-	if GameState.power_cooldown > 0.0:
-		# If power is cooling down, throw a grenade if available so the button feels responsive!
-		if GameState.grenades > 0:
-			throw_grenade()
-		return
-	var pid := GameState.selected_power_id
-	var pdef := CharacterDB.get_power(pid)
+	# Strictly enforce ONE exclusive superpower per selected character!
 	var ch := GameState.get_character()
+	var pid := str(ch["default_power"])
+	var pdef := CharacterDB.get_power(pid)
+	GameState.selected_power_id = pid
 	GameState.power_max_cooldown = float(pdef["cooldown"]) * float(ch["cdr_mult"])
 	GameState.power_cooldown = GameState.power_max_cooldown
 	AudioManager.play_sfx(str(pdef["sfx"]), 0.04, 0.95)
 
 	match pid:
-		"emp":
-			if world and world.has_method("trigger_emp_blast"):
-				world.trigger_emp_blast(position + Vector2(0, -40))
+		"overdrive":
+			overdrive_timer = 6.5
+			if world and world.has_method("show_toast"):
+				world.show_toast("OVERDRIVE ENGAGED (6.5s)!")
 		"shield":
 			shield_dome_timer = 6.0
-			GameState.shield = maxf(GameState.shield, 75.0)
+			GameState.shield = maxf(GameState.shield, 80.0)
 			if world and world.has_method("show_toast"):
-				world.show_toast("ENERGY SHIELD ACTIVE (6s)!")
-			queue_redraw()
-		"airstrike":
-			if world and world.has_method("trigger_airstrike"):
-				world.trigger_airstrike(position + Vector2(facing * 160.0, 0.0), facing)
-		"overdrive":
-			overdrive_timer = 7.0
+				world.show_toast("IRON SHIELD ACTIVE (6s)!")
+		"phase_dash":
+			phase_dash_timer = PHASE_DASH_DUR
+			_invuln = maxf(_invuln, 0.42)
 			if world and world.has_method("show_toast"):
-				world.show_toast("OVERDRIVE ENGAGED (7s)!")
-			queue_redraw()
+				world.show_toast("PHASE DASH!")
 		"drone":
 			if world and world.has_method("spawn_ally_drone"):
 				world.spawn_ally_drone(self, 12.0)
+		"med_pulse":
+			heal(45.0)
+			GameState.shield = minf(75.0, GameState.shield + 15.0)
+			med_pulse_vfx_t = 0.65
+			if world and world.has_method("trigger_medical_pulse"):
+				world.trigger_medical_pulse(global_position + Vector2(0, -40))
+	queue_redraw()
 	GameState.emit_signal("stats_changed")
 
 func take_damage(amount: float, knock: Vector2 = Vector2(-160, -160)) -> void:
@@ -379,21 +449,29 @@ func die() -> void:
 	is_dead = true
 	overdrive_timer = 0.0
 	shield_dome_timer = 0.0
+	phase_dash_timer = 0.0
+	reset_input_state()
 	AudioManager.play_sfx("sfx_death_player", 0.04, 1.0)
 	if world and world.has_method("spawn_explosion"):
-		world.spawn_explosion(position + Vector2(0, -40), 1.35)
+		world.spawn_explosion(global_position + Vector2(0, -40), 1.35)
 	emit_signal("died")
 
 func respawn(at_pos: Vector2) -> void:
 	is_dead = false
-	position = at_pos
+	global_position = at_pos
 	velocity = Vector2.ZERO
 	GameState.hp = GameState.max_hp
 	_invuln = 2.0
+	reset_input_state()
+	# Clean any stale platform drop exceptions
+	for entry in _drop_exceptions:
+		if is_instance_valid(entry["body"]):
+			remove_collision_exception_with(entry["body"])
+	_drop_exceptions.clear()
 	emit_signal("hp_changed", GameState.hp, GameState.max_hp, GameState.shield)
 	GameState.emit_signal("stats_changed")
 
-func _update_animation(delta: float, move_x: float, _firing: bool) -> void:
+func _update_animation(delta: float, move_x: float) -> void:
 	_anim_time += delta
 	_sprite.flip_h = facing < 0
 	_sprite.position.x = -facing * _recoil_offset
@@ -404,7 +482,7 @@ func _update_animation(delta: float, move_x: float, _firing: bool) -> void:
 		_sprite.frame = base + 4
 	elif is_crouching:
 		_sprite.frame = base + 5
-	elif absf(move_x) > 0.14:
+	elif absf(move_x) > 0.14 or phase_dash_timer > 0.0:
 		_sprite.frame = base + 1 + (int(_anim_time * 10.0) % 3)
 	elif aim_dir.y < -0.35:
 		_sprite.frame = base + 6
@@ -413,7 +491,14 @@ func _update_animation(delta: float, move_x: float, _firing: bool) -> void:
 
 func _draw() -> void:
 	if shield_dome_timer > 0.0:
-		draw_circle(Vector2(0, -44), 52.0, Color(0.18, 0.78, 1.0, 0.16))
-		draw_arc(Vector2(0, -44), 52.0, 0.0, TAU, 28, Color(0.35, 0.92, 1.0, 0.78), 3.0)
+		draw_circle(Vector2(0, -44), 52.0, Color(0.18, 0.78, 1.0, 0.18))
+		draw_arc(Vector2(0, -44), 52.0, 0.0, TAU, 28, Color(0.35, 0.92, 1.0, 0.85), 3.0)
 	if overdrive_timer > 0.0:
-		draw_arc(Vector2(0, -44), 46.0, 0.0, TAU, 24, Color(1.0, 0.32, 0.78, 0.65), 2.5)
+		draw_arc(Vector2(0, -44), 48.0, 0.0, TAU, 24, Color(1.0, 0.52, 0.14, 0.72), 2.8)
+	if phase_dash_timer > 0.0:
+		draw_circle(Vector2(-facing * 24, -44), 26.0, Color(1.0, 0.24, 0.78, 0.28))
+	if med_pulse_vfx_t > 0.0:
+		var prog := 1.0 - (med_pulse_vfx_t / 0.65)
+		var rad := 32.0 + prog * 210.0
+		var al := (1.0 - prog) * 0.85
+		draw_arc(Vector2(0, -40), rad, 0.0, TAU, 36, Color(0.20, 0.98, 0.52, al), 5.0)
